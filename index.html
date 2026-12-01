@@ -75,19 +75,29 @@
   .seg { display: flex; background: var(--line); border-radius: 12px; padding: 3px; gap: 3px; }
   .seg button { flex: 1; background: transparent; padding: 9px 8px; font-size: 15px; }
   .seg button.on { background: var(--card); box-shadow: 0 1px 3px rgba(0,0,0,.15); }
-  li.leg { margin: -4px 0 10px 24px; padding: 10px 12px; border-left: 3px solid var(--accent); background: var(--card); border-radius: 0 12px 12px 0; }
+  /* Between two stops: a dotted line and a small travel card */
+  li.leg { position: relative; margin: -2px 0 8px 0; padding: 0 0 0 46px; }
+  li.leg::before { content: ""; position: absolute; left: 25px; top: -6px; bottom: -6px; border-left: 2px dotted var(--line); }
+  li.leg > details { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; }
+  .legico { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; flex: none;
+    background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--accent); }
+  .legico svg.ico, .optname svg.ico { width: 16px; height: 16px; }
+  .legtxt { flex: 1; min-width: 0; }
+  .optname { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .optname svg.ico { color: var(--accent); }
   .leghead { font-size: 13px; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
   /* Between stops: one short line; tap it for all options */
-  details.legd summary { list-style: none; cursor: pointer; font-weight: 600; font-size: 15px; display: flex; gap: 6px; align-items: baseline; }
+  details.legd summary { list-style: none; cursor: pointer; font-weight: 600; font-size: 14px; display: flex; gap: 8px; align-items: center; }
   details.legd summary::-webkit-details-marker { display: none; }
-  details.legd summary .more { margin-left: auto; color: var(--muted); font-size: 13px; font-weight: 500; }
+  details.legd summary .more { margin-left: auto; color: var(--muted); display: grid; transition: transform .2s; }
+  details.legd summary .more svg.ico { width: 16px; height: 16px; }
   details.legd[open] summary { margin-bottom: 6px; }
-  details.legd[open] summary .more { visibility: hidden; }
+  details.legd[open] summary .more { transform: rotate(180deg); }
   .opt { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
   .opt:first-of-type { border-top: 0; }
   .optname { font-weight: 600; }
   .price { font-weight: 600; text-align: right; font-size: 15px; white-space: pre; }
-  .badge { font-size: 11px; font-weight: 700; margin-left: 6px; padding: 2px 6px; border-radius: 6px; background: var(--accent); color: var(--accent-ink); vertical-align: 2px; }
+  .badge { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
   .links { margin-top: 6px; }
   .links a { color: var(--accent); text-decoration: none; font-weight: 600; }
   /* Reminder: changes since the last backup */
@@ -133,6 +143,9 @@
   #setPanel button.obtn svg { color: var(--accent); }
   #saveNag button.obtn svg.ico { width: 17px; height: 17px; }
   .tile.add .flag svg.ico { width: 22px; height: 22px; }
+  button.pillbtn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; font-size: 14px; border-radius: 999px;
+    background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); vertical-align: middle; }
+  button.pillbtn svg.ico { width: 16px; height: 16px; }
   .searchbox { position: relative; margin-bottom: 12px; }
   .searchbox[hidden] { display: none; }
   .searchbox > svg.ico { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--muted); pointer-events: none; }
@@ -145,19 +158,41 @@
   #citySearchX svg.ico { width: 14px; height: 14px; stroke-width: 2.2; }
   /* City page */
   .topbar { display: flex; justify-content: space-between; align-items: center; }
-  button.back { background: transparent; color: var(--accent); padding: 8px 0; }
+  button.back { display: inline-flex; align-items: center; gap: 2px; background: transparent; color: var(--accent); padding: 8px 8px 8px 0; margin-left: -6px; }
+  button.back svg.ico { width: 22px; height: 22px; stroke-width: 2.2; }
+  .topacts { display: flex; align-items: center; gap: 8px; }
+  button.iconbtn.delbtn { color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); }
   button.small { padding: 8px 10px; font-size: 14px; background: transparent; }
   button.del { color: var(--danger); }
   .sug { list-style: none; margin: 4px 0 0; padding: 0; background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
   .sug button { width: 100%; text-align: left; background: transparent; border-radius: 0; padding: 10px 14px; border-top: 1px solid var(--line); }
   .sug li:first-child button { border-top: 0; }
-  #linkNote { margin-top: 6px; color: var(--muted); }
-  #linkNote button { margin-left: 6px; }
+  #linkNote { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 8px 10px; border-radius: 10px; font-size: 14px;
+    background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--ink); }
+  #linkNote[hidden] { display: none; }
+  #linkNote svg.ico { width: 18px; height: 18px; color: var(--accent); }
+  #linkNote .ltxt { flex: 1; }
+  #linkNote button { padding: 4px 6px; font-size: 13px; font-weight: 600; color: var(--muted); background: transparent; }
+  .addcard { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px; }
+  .addhead { font-size: 17px; font-weight: 700; margin-bottom: 10px; }
+  .addcard label.small { text-transform: none; letter-spacing: 0; font-weight: 600; }
+  .ifield { position: relative; }
+  .ifield > svg.ico { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--muted); pointer-events: none; }
+  .ifield input { padding-left: 38px; font-size: 16px; background: var(--bg); border-color: transparent; }
+  .ifield input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
+  .addcard .catpick button { background: var(--bg); }
   .sug .ssub { display: block; font-size: 13px; color: var(--muted); font-weight: 400; }
   .chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 6px; scrollbar-width: none; }
-  .chip { flex: 0 0 auto; padding: 7px 12px; font-size: 14px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); }
-  .chip.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-  .pickbar { display: flex; gap: 14px; align-items: center; font-size: 14px; color: var(--muted); margin: 2px 2px 8px; }
+  .chip { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; padding: 6px 8px 6px 12px; font-size: 14px; font-weight: 600;
+    border-radius: 999px; background: var(--card); border: 1px solid var(--line); color: var(--ink); }
+  .chip .cemo { font-size: 14px; }
+  .chip svg.ico { width: 15px; height: 15px; color: #e0a400; fill: currentColor; }
+  .chip .ccount { min-width: 20px; padding: 1px 6px; border-radius: 999px; background: var(--line); color: var(--muted); font-size: 12px; text-align: center; }
+  .chip.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .chip.on .ccount { background: color-mix(in srgb, var(--bg) 25%, transparent); color: var(--bg); }
+  .pickbar { display: flex; gap: 14px; align-items: center; justify-content: space-between; font-size: 13px; color: var(--muted); margin: 4px 4px 8px; }
+  .pickbar .pickacts { display: flex; gap: 16px; }
+  .pickbar button.link { font-size: 14px; font-weight: 600; }
   button.link { background: transparent; padding: 4px 0; color: var(--accent); font-size: 14px; }
   /* Place list: one grouped card, rows split by thin lines */
   #favPlaces { list-style: none; padding: 0; margin: 0 0 8px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
@@ -281,19 +316,18 @@
 
 <section id="cityView" hidden>
   <div class="topbar">
-    <button id="cityBack" class="back">‹ Cities</button>
-    <div><button id="evBtn" class="small" style="color:var(--accent)">Events</button>
-    <button id="cityDel" class="small del">Remove city</button></div>
+    <button id="cityBack" class="back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span>Cities</span></button>
+    <div class="topacts"><button id="evBtn" class="pillbtn" title="Holidays and events on your dates"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg><span>Events</span></button>
+    <button id="cityDel" class="iconbtn delbtn" aria-label="Remove city" title="Remove city"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg></button></div>
   </div>
   <h1 id="cityTitle"></h1>
-  <div class="section" id="addBox" hidden>
-    <label class="small" for="newFav">Add a favorite place</label>
-    <input id="newFav" placeholder="Type a place name" autocomplete="off">
+  <div class="section addcard" id="addBox" hidden>
+    <div class="addhead">New place</div>
+    <div class="ifield"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><input id="newFav" placeholder="Place name" aria-label="Place name" autocomplete="off"></div>
     <ul id="sug" class="sug" hidden></ul>
-    <label class="small" for="newLink" style="display:block;margin-top:8px">Google Maps link (optional)</label>
-    <input id="newLink" type="url" inputmode="url" placeholder="Paste a Google Maps link" autocomplete="off">
+    <div class="ifield" style="margin-top:8px"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><input id="newLink" type="url" inputmode="url" placeholder="Google Maps link (optional)" aria-label="Google Maps link (optional)" autocomplete="off"></div>
     <div id="linkNote" class="small" hidden></div>
-    <label class="small" id="newCatLbl" style="display:block;margin-top:10px">Category</label>
+    <label class="small" id="newCatLbl" style="display:block;margin-top:12px">Category</label>
     <div class="catpick" id="newCatPick" role="radiogroup" aria-labelledby="newCatLbl"></div>
     <select id="newCat" hidden></select>
     <button id="newFavBtn" class="primary" style="width:100%;margin-top:10px">Save</button>
@@ -302,8 +336,8 @@
   <div class="chips" id="catChips" role="group" aria-label="Filter by category"></div>
   <div class="pickbar">
     <span id="pickCount"></span>
-    <button id="pickAll" class="link">Choose all shown</button>
-    <button id="pickNone" class="link">Clear</button>
+    <span class="pickacts"><button id="pickAll" class="link">Select all</button>
+    <button id="pickNone" class="link">Clear</button></span>
   </div>
   <ul id="favPlaces"></ul>
   <div class="actions">
@@ -321,7 +355,7 @@
 </section>
 
 <section id="planView" hidden>
-  <div class="topbar"><button id="planBack" class="back">‹ Back</button></div>
+  <div class="topbar"><button id="planBack" class="back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span>Back</span></button></div>
   <h1 id="planTitle">Route</h1>
 
   <p class="fine" style="margin:-8px 0 12px">To add or remove places, go back to the city page and choose them there.</p>
@@ -400,7 +434,7 @@
 </dialog>
 
 <script>
-const APP_VERSION = "2.20.2";
+const APP_VERSION = "2.20.7";
 const KEY = "travelplan.v1";
 const FAV_KEY = "travelplan.favs.v1"; // own key, so "Clear list" never touches favorites
 const $ = (id) => document.getElementById(id);
@@ -418,7 +452,7 @@ function load() {
 }
 function applyMode() {
   $("planTitle").textContent = `${flag(cityCC(state.city))} ${state.city || "Route"}`;
-  $("planBack").textContent = state.city ? `‹ ${state.city}` : "‹ Cities";
+  $("planBack").querySelector("span").textContent = state.city || "Cities";
   setStatus("");
   render();
 }
@@ -576,9 +610,13 @@ function renderCity() {
   const chips = $("catChips"); chips.innerHTML = "";
   ["All", ...(nFav ? ["Fav"] : []), ...present].forEach(k => {
     const n = k === "All" ? ps.length : k === "Fav" ? nFav : ps.filter(p => catOf(p) === k).length;
-    const lbl = k === "All" ? "All" : k === "Fav" ? "★ Favorites" : `${CAT_ICON[k]} ${k}`;
-    const b = btn(`${lbl} · ${n}`, `Show ${k === "Fav" ? "favorites" : k}`, () => { catFilter = k; renderCity(); });
-    b.className = "chip" + (k === catFilter ? " on" : "");
+    const lbl = k === "All" ? "All" : k === "Fav" ? "Favorites" : k;
+    const b = btn("", `Show ${k === "Fav" ? "favorites" : k}, ${n}`, () => { catFilter = k; renderCity(); });
+    if (k === "Fav") b.insertAdjacentHTML("beforeend", '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg>');
+    else if (k !== "All") { const e = document.createElement("span"); e.className = "cemo"; e.textContent = CAT_ICON[k]; b.appendChild(e); }
+    const l = document.createElement("span"); l.textContent = lbl; const c = document.createElement("span"); c.className = "ccount"; c.textContent = n;
+    b.append(l, c);
+    b.className = "chip" + (k === catFilter ? " on" : ""); b.setAttribute("aria-pressed", String(k === catFilter));
     chips.appendChild(b);
   });
   chips.hidden = !ps.length;
@@ -681,7 +719,7 @@ function closePlace() {
 function syncPick() {
   const n = chosen().length, t = chosenTips().length;
   $("pickCount").textContent = n || t ? [n && `${n} place${n > 1 ? "s" : ""}`, t && `${t} tip${t > 1 ? "s" : ""}`].filter(Boolean).join(", ") + " chosen"
-    : "Tick places to choose them.";
+    : "Tap a circle to choose";
   $("pickNone").hidden = !(n || t);
   $("gmapBtn").disabled = !n;
   $("waBtn").disabled = !(n || t);
@@ -843,8 +881,10 @@ function parseGPaste(text) {
 function showLinkNote() {
   const el = $("linkNote"); el.hidden = !gPaste; el.innerHTML = "";
   if (!gPaste) return;
-  el.append(typeof gPaste.lat === "number" ? "📍 Google Maps link and pin added. " : "📍 Google Maps link added. ");
-  const x = document.createElement("button"); x.className = "small"; x.textContent = "Remove link";
+  el.insertAdjacentHTML("beforeend", '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5 5-5"/></svg>');
+  const tx = document.createElement("span"); tx.className = "ltxt"; tx.textContent = typeof gPaste.lat === "number" ? "Link and map pin added" : "Link added";
+  el.appendChild(tx);
+  const x = document.createElement("button"); x.className = "small"; x.textContent = "Remove";
   x.onclick = () => { gPaste = null; $("newLink").value = ""; showLinkNote(); cityStatus(""); };
   el.appendChild(x);
 }
@@ -1019,6 +1059,10 @@ function render() {
 // ---- One card per leg (walk, metro, bus) ----
 const placeUrl = (p) => gSearch(placeQ(p, state.city));
 const ICON = { metro: "🚇", bus: "🚌", walk: "🚶" };
+const LEG_SVG = { walk: '<circle cx="13" cy="4" r="1.6"/><path d="M10 21l2-6-2.5-2.5L11 8l3 3 3 1M9.5 12.5L8 16l-3 1"/>',
+  metro: '<rect x="6" y="3" width="12" height="14" rx="3"/><path d="M6 11h12M9 20l-1.5 1.5M15 20l1.5 1.5M9 17l-1 3M15 17l1 3"/>',
+  bus: '<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M8 20l1-3M16 20l-1-3"/>' };
+const legIco = (k) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${LEG_SVG[k] || LEG_SVG.walk}</svg>`;
 function renderLeg(leg) {
   const li = document.createElement("li");
   li.className = "leg";
@@ -1033,9 +1077,13 @@ function renderLeg(leg) {
   const box = document.createElement("details"); box.className = "legd";
   const sum = document.createElement("summary");
   if (best) {
-    sum.textContent = `${ICON[best.kind]} ${best.label.split(" /")[0]} ${fmtTime(best.min).replace("≈ ", "")}` + (dist ? ` · ${dist}` : "") + (best.usd ? ` · ${fmtPrice(best.usd, leg.cur).split("\n")[0]}` : "");
+    sum.innerHTML = `<span class="legico">${legIco(best.kind)}</span>`;
+    const st = document.createElement("span"); st.className = "legtxt";
+    st.textContent = `${best.label.split(" /")[0]} ${fmtTime(best.min).replace("≈ ", "")}` + (dist ? ` · ${dist}` : "") + (best.usd ? ` · ${fmtPrice(best.usd, leg.cur).split("\n")[0]}` : "");
+    sum.appendChild(st);
   } else sum.textContent = `${leg.from} → ${leg.to}` + (dist ? ` · ${dist}` : "");
-  const more = document.createElement("span"); more.className = "more"; more.textContent = "›";
+  const more = document.createElement("span"); more.className = "more";
+  more.innerHTML = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
   sum.appendChild(more);
   box.appendChild(sum); li.appendChild(box);
   const leghead = document.createElement("div"); leghead.className = "leghead"; leghead.textContent = `${leg.from} → ${leg.to}`;
@@ -1045,7 +1093,8 @@ function renderLeg(leg) {
   opts.forEach(o => {
     const r = document.createElement("div"); r.className = "opt";
     const l = document.createElement("div"); l.className = "optl";
-    const t = document.createElement("div"); t.className = "optname"; t.textContent = `${ICON[o.kind]} ${o.label}`;
+    const t = document.createElement("div"); t.className = "optname"; t.innerHTML = legIco(o.kind);
+    const on = document.createElement("span"); on.textContent = o.label; t.appendChild(on);
     if (o.min === fastest) t.appendChild(badge("Fastest"));
     if (o.usd === cheapest) t.appendChild(badge("Cheapest"));
     const s = document.createElement("div"); s.className = "desc"; s.textContent = fmtTime(o.min);
@@ -1507,7 +1556,7 @@ $("clipBtn").onclick = async () => {
 // Choosing Tips: no map suggestions, and a hint for what to type.
 $("newCat").addEventListener("change", () => {
   const tip = $("newCat").value === "Tips";
-  $("newFav").placeholder = tip ? "Tip title, e.g. Driver Ahmed" : "Type a place name";
+  $("newFav").placeholder = tip ? "Tip title, e.g. Driver Ahmed" : "Place name";
   if (tip) hideSug();
 });
 $("pdCat").addEventListener("change", syncPanel);
