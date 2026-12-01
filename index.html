@@ -133,7 +133,16 @@
   #setPanel button.obtn svg { color: var(--accent); }
   #saveNag button.obtn svg.ico { width: 17px; height: 17px; }
   .tile.add .flag svg.ico { width: 22px; height: 22px; }
-  #citySearch { margin-bottom: 10px; }
+  .searchbox { position: relative; margin-bottom: 12px; }
+  .searchbox[hidden] { display: none; }
+  .searchbox > svg.ico { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--muted); pointer-events: none; }
+  #citySearch { padding: 10px 40px 10px 38px; font-size: 16px; border-radius: 12px; background: var(--card); -webkit-appearance: none; appearance: none; }
+  #citySearch::-webkit-search-cancel-button { display: none; }
+  #citySearch:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
+  #citySearchX { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; padding: 0; border-radius: 50%;
+    display: grid; place-items: center; background: var(--line); color: var(--muted); }
+  #citySearchX[hidden] { display: none; }
+  #citySearchX svg.ico { width: 14px; height: 14px; stroke-width: 2.2; }
   /* City page */
   .topbar { display: flex; justify-content: space-between; align-items: center; }
   button.back { background: transparent; color: var(--accent); padding: 8px 0; }
@@ -262,7 +271,11 @@
     <input type="file" id="impFile" accept=".csv,text/csv" hidden>
   </div>
   <div class="status" id="homeStatus"></div>
-  <input id="citySearch" type="search" placeholder="Search cities" aria-label="Search cities" autocomplete="off" hidden>
+  <div class="searchbox" id="citySearchBox" hidden>
+    <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>
+    <input id="citySearch" type="search" placeholder="Search cities" aria-label="Search cities" autocomplete="off" enterkeyhint="search">
+    <button id="citySearchX" type="button" aria-label="Clear search" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button>
+  </div>
   <div class="grid" id="cityGrid"></div>
 </section>
 
@@ -387,7 +400,7 @@
 </dialog>
 
 <script>
-const APP_VERSION = "2.20.1";
+const APP_VERSION = "2.20.2";
 const KEY = "travelplan.v1";
 const FAV_KEY = "travelplan.favs.v1"; // own key, so "Clear list" never touches favorites
 const $ = (id) => document.getElementById(id);
@@ -526,7 +539,7 @@ function renderHome() {
   const counts = new Map();
   for (const p of favs.places) { const k = ckey("", p.city); counts.set(k, (counts.get(k) || 0) + 1); }
   const all = favCities(), q = $("citySearch").value.trim().toLowerCase();
-  $("citySearch").hidden = all.length <= 8 && !q;
+  $("citySearchBox").hidden = all.length <= 8 && !q; $("citySearchX").hidden = !q;
   const shown = q ? all.filter(c => c.name.toLowerCase().includes(q)) : all;
   const n = (c) => counts.get(ckey("", c.name)) || 0;
   shown.filter(c => n(c)).forEach(c => g.appendChild(tile(c, n(c), false)));
@@ -1439,6 +1452,7 @@ $("setBtn").onclick = () => {
   const open = $("setPanel").hidden; $("setPanel").hidden = !open; $("setBtn").setAttribute("aria-expanded", String(open));
 };
 $("citySearch").addEventListener("input", renderHome);
+$("citySearchX").onclick = () => { $("citySearch").value = ""; renderHome(); $("citySearch").focus(); };
 $("impBtn").onclick = () => $("impFile").click();
 $("impInfoBtn").onclick = () => {
   const open = $("impInfo").hidden; $("impInfo").hidden = !open; $("impInfoBtn").setAttribute("aria-expanded", String(open));
