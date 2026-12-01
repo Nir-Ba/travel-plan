@@ -228,6 +228,7 @@
     <div class="status" id="cityStatus"></div>
     <div class="row">
       <button class="fab primary" id="addFab" aria-label="Add a place" aria-expanded="false">＋</button>
+      <button class="fab primary" id="clipBtn" aria-label="Add a place from a copied Google Maps link" title="Add from a copied Google Maps link">📋</button>
       <button class="fab primary" id="waBtn" aria-label="Send chosen places on WhatsApp" title="Send chosen places on WhatsApp">💬</button>
       <button class="primary" id="gmapBtn" title="Show the chosen places on Google Maps">Maps</button>
       <button class="primary" id="routeBtn">Plan route</button>
@@ -309,7 +310,7 @@
 </dialog>
 
 <script>
-const APP_VERSION = "2.18.1";
+const APP_VERSION = "2.19.0";
 const KEY = "travelplan.v1";
 const FAV_KEY = "travelplan.favs.v1"; // own key, so "Clear list" never touches favorites
 const $ = (id) => document.getElementById(id);
@@ -1383,6 +1384,16 @@ function showAdd(open, focus = true) {
   if (open && focus) { $("newFav").focus(); window.scrollTo(0, 0); } else if (!open) hideSug();
 }
 $("addFab").onclick = () => showAdd($("addBox").hidden);
+// 📋: read a copied Google Maps link (Share → Copy), open the add form, fill name and link. One tap, then Save.
+$("clipBtn").onclick = async () => {
+  let t = "";
+  try { t = await navigator.clipboard.readText(); }
+  catch (e) { console.log("Clipboard read failed:", e && e.name); showAdd(true); cityStatus("Cannot read the clipboard. Paste the link below."); $("newLink").focus(); return; }
+  if (!parseGPaste(t)) { console.log("Clipboard: no Google Maps link"); cityStatus("No Google Maps link copied. In Google Maps tap Share, then Copy."); return; }
+  showAdd(true, false); $("newFav").value = ""; gPaste = null;
+  $("newLink").value = parseGPaste(t).url; await takeGPaste(t);
+  if ($("newFav").value.trim()) $("newFavBtn").focus();
+};
 // Choosing Tips: no map suggestions, and a hint for what to type.
 $("newCat").addEventListener("change", () => {
   const tip = $("newCat").value === "Tips";
