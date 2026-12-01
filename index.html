@@ -164,9 +164,17 @@
   button.iconbtn.delbtn { color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); }
   button.small { padding: 8px 10px; font-size: 14px; background: transparent; }
   button.del { color: var(--danger); }
-  .sug { list-style: none; margin: 4px 0 0; padding: 0; background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
-  .sug button { width: 100%; text-align: left; background: transparent; border-radius: 0; padding: 10px 14px; border-top: 1px solid var(--line); }
-  .sug li:first-child button { border-top: 0; }
+  .sug { list-style: none; margin: 6px 0 0; padding: 4px 0; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
+    box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+  .sug .sughead { font-size: 12px; font-weight: 600; color: var(--muted); padding: 6px 12px 4px; }
+  .sug button { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; background: transparent; border-radius: 0; padding: 8px 12px; border-top: 1px solid var(--line); }
+  .sug .sughead + li button { border-top: 0; }
+  .sug button:active, .sug button:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+  .sug .pico { flex: 0 0 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; font-size: 16px; background: var(--card); }
+  .sug .stxt { flex: 1; min-width: 0; }
+  .sug .sname { display: block; font-size: 15px; font-weight: 600; }
+  .sug .ssub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sug svg.spick { width: 18px; height: 18px; flex: none; color: var(--accent); }
   #linkNote { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 8px 10px; border-radius: 10px; font-size: 14px;
     background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--ink); }
   #linkNote[hidden] { display: none; }
@@ -447,7 +455,7 @@
 </dialog>
 
 <script>
-const APP_VERSION = "2.20.8";
+const APP_VERSION = "2.20.9";
 const KEY = "travelplan.v1";
 const FAV_KEY = "travelplan.favs.v1"; // own key, so "Clear list" never touches favorites
 const $ = (id) => document.getElementById(id);
@@ -844,12 +852,17 @@ async function suggest(q) {
 function showSug(list) {
   const ul = $("sug"); ul.innerHTML = "";
   ul.hidden = !list.length;
+  if (list.length) { const h = document.createElement("li"); h.className = "sughead"; h.textContent = `On the map near ${curCity}`; ul.appendChild(h); }
   list.forEach(s => {
     const li = document.createElement("li");
     const b = document.createElement("button");
-    b.textContent = `${CAT_ICON[s.cat]} ${s.name}`;
+    const ic = document.createElement("span"); ic.className = "pico"; ic.textContent = CAT_ICON[s.cat];
+    const tx = document.createElement("span"); tx.className = "stxt";
+    const nm = document.createElement("span"); nm.className = "sname"; nm.textContent = s.name;
     const sub = document.createElement("span"); sub.className = "ssub"; sub.textContent = `${s.cat} · ${s.sub}`;
-    b.appendChild(sub);
+    tx.append(nm, sub); b.append(ic, tx);
+    b.insertAdjacentHTML("beforeend", '<svg class="ico spick" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>');
+    b.setAttribute("aria-label", `Use ${s.name}, ${s.cat}, ${s.sub}`);
     b.onclick = () => { $("newFav").value = s.name; $("newCat").value = s.cat; $("newCat").dispatchEvent(new Event("change")); sugPick = s; hideSug(); };
     li.appendChild(b); ul.appendChild(li);
   });
