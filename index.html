@@ -150,15 +150,24 @@
   .chip.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
   .pickbar { display: flex; gap: 14px; align-items: center; font-size: 14px; color: var(--muted); margin: 2px 2px 8px; }
   button.link { background: transparent; padding: 4px 0; color: var(--accent); font-size: 14px; }
-  #favPlaces { list-style: none; padding: 0; margin: 0; }
-  li.fplace { display: flex; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; margin-bottom: 8px; }
-  li.fplace input[type=checkbox] { width: 22px; height: 22px; flex: 0 0 22px; accent-color: var(--accent); }
+  /* Place list: one grouped card, rows split by thin lines */
+  #favPlaces { list-style: none; padding: 0; margin: 0 0 8px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+  #favPlaces:has(> li.empty:only-child) { background: transparent; border: 0; }
+  li.fplace { display: flex; align-items: center; gap: 10px; padding: 10px 8px 10px 12px; border-top: 1px solid var(--line); }
+  li.fplace:first-child { border-top: 0; }
+  li.fplace input[type=checkbox] { appearance: none; -webkit-appearance: none; margin: 0; padding: 0; width: 22px; min-width: 22px; max-width: 22px; height: 22px; flex: 0 0 22px; box-sizing: border-box; background: transparent;
+    border: 1.8px solid var(--muted); border-radius: 50%; display: grid; place-items: center; cursor: pointer; }
+  li.fplace input[type=checkbox]:checked { background: var(--accent); border-color: var(--accent); }
+  li.fplace input[type=checkbox]:checked::after { content: ""; width: 5px; height: 10px; border: solid var(--accent-ink); border-width: 0 2px 2px 0; transform: translateY(-1px) rotate(45deg); }
+  .prow .pico { flex: 0 0 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; font-size: 18px; background: var(--line); }
   /* A place row: tap it to open the place panel */
   button.prow { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; background: transparent; padding: 2px 0; text-align: left; border-radius: 0; }
   .prow .ptxt { flex: 1; min-width: 0; }
   .prow .pname { display: block; font-size: 17px; font-weight: 600; word-wrap: break-word; }
   .prow .psub { display: block; font-size: 14px; font-weight: 400; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .prow .chev { color: var(--muted); font-size: 20px; font-weight: 400; }
+  .prow .chev { color: var(--muted); display: grid; }
+  .prow .chev svg.ico { width: 16px; height: 16px; }
+  .prow .pname { font-size: 16px; }
   /* Bottom toolbar: one card, line icons with labels, Plan route as the main action */
   .toolbar { display: flex; align-items: stretch; gap: 2px; padding: 6px; background: var(--card); border: 1px solid var(--line);
     border-radius: 18px; box-shadow: 0 6px 24px rgba(0,0,0,.12); margin-bottom: max(8px, env(safe-area-inset-bottom)); }
@@ -202,7 +211,9 @@
   #placeDlg button.del { background: transparent; }
   button.star { flex: 0 0 36px; height: 36px; padding: 0; border: 0; background: transparent; font-size: 24px; line-height: 1; color: var(--muted, #999); }
   button.star.on { color: #e0a400; }
-  li.fplace.tip { background: color-mix(in srgb, var(--card) 88%, #e0a400); }
+  button.star svg.ico { width: 20px; height: 20px; }
+  button.star.on svg.ico { fill: currentColor; }
+  li.fplace.tip .pico { background: color-mix(in srgb, var(--card) 70%, #e0a400); }
   li.fplace.hl { background: color-mix(in srgb, var(--card) 80%, var(--accent)); border-color: var(--accent); transition: background .3s; }
   /* Import from Google Maps: how-to shows on hover (Mac) or on ⓘ tap (iPhone) */
   .impwrap { position: relative; display: flex; gap: 8px; }
@@ -368,7 +379,7 @@
 </dialog>
 
 <script>
-const APP_VERSION = "2.19.8";
+const APP_VERSION = "2.19.9";
 const KEY = "travelplan.v1";
 const FAV_KEY = "travelplan.favs.v1"; // own key, so "Clear list" never touches favorites
 const $ = (id) => document.getElementById(id);
@@ -562,15 +573,17 @@ function renderCity() {
     const txt = document.createElement("span"); txt.className = "ptxt";
     const nm = document.createElement("span"); nm.className = "pname"; nm.textContent = p.name;
     const sub = document.createElement("span"); sub.className = "psub";
-    sub.textContent = isTip(p) ? "💡 " + ([p.phone && "📞 " + p.phone, p.note && p.note.split("\n")[0]].filter(Boolean).join(" · ") || "Tap to add details")
-      : `${CAT_ICON[catOf(p)]} ${catOf(p)}` + (p.note ? " · " + p.note.split("\n")[0] : "");
+    sub.textContent = isTip(p) ? ([p.phone, p.note && p.note.split("\n")[0]].filter(Boolean).join(" · ") || "Tap to add details")
+      : catOf(p) + (p.note ? " · " + p.note.split("\n")[0] : "");
     txt.append(nm, sub);
-    const chev = document.createElement("span"); chev.className = "chev"; chev.textContent = "›";
-    row.append(txt, chev);
+    const ic = document.createElement("span"); ic.className = "pico"; ic.textContent = isTip(p) ? "💡" : CAT_ICON[catOf(p)];
+    const chev = document.createElement("span"); chev.className = "chev";
+    chev.innerHTML = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+    row.append(ic, txt, chev);
     row.onclick = () => openPlace(p);
     // Star: tap to mark or unmark a favorite. Saved at once.
     const star = document.createElement("button"); star.className = "star" + (p.fav ? " on" : "");
-    star.textContent = p.fav ? "★" : "☆";
+    star.innerHTML = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg>';
     star.setAttribute("aria-label", (p.fav ? "Unmark " : "Mark ") + p.name + " as favorite"); star.setAttribute("aria-pressed", String(!!p.fav));
     star.onclick = () => { if (p.fav) delete p.fav; else p.fav = true; saveFavs(); renderCity(); };
     li.append(cb, row, star);
