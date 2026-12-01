@@ -169,7 +169,16 @@
   #evList li { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 15px; }
   #evList li a, #evList li span.t { flex: 1; color: var(--ink); text-decoration: none; }
   #evList li a { color: var(--accent); }
-  #evList button { background: transparent; padding: 4px 6px; font-size: 18px; }
+  #evList button { background: transparent; padding: 0; width: 36px; height: 34px; display: grid; place-items: center; color: var(--muted); border-radius: 10px; }
+  #evList button.on { color: #e0a400; }
+  #evList button.on svg.ico { fill: currentColor; }
+  #evList li a svg.ico { width: 15px; height: 15px; vertical-align: -2px; margin-left: 4px; opacity: .7; }
+  #evDlg .row label { min-width: 0; }
+  #evDlg input[type="date"] { width: 100%; min-width: 0; box-sizing: border-box; }
+  .dlghead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .dlghead h2 { margin: 0; }
+  button.iconbtn { background: var(--line); color: var(--muted); padding: 0; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+  button.iconbtn svg.ico { width: 18px; height: 18px; }
   .evtypes label { display: flex; align-items: center; gap: 8px; font-size: 15px; }
   .evtypes input { width: 20px; height: 20px; accent-color: var(--accent); }
   input.pdname { font-size: 20px; font-weight: 700; border-color: transparent; background: transparent; padding: 6px 8px; margin: -6px 0 10px -8px; }
@@ -311,7 +320,7 @@
 </dialog>
 
 <dialog id="evDlg">
-  <h2 id="evTitle">Events</h2>
+  <div class="dlghead"><h2 id="evTitle">Events</h2><button id="evClose" class="iconbtn" aria-label="Close"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="stack">
     <div class="row"><label class="small" style="flex:1">From<input id="evFrom" type="date"></label>
       <label class="small" style="flex:1">To<input id="evTo" type="date"></label></div>
@@ -320,10 +329,9 @@
       <label><input type="checkbox" id="evSport" checked> 🏃 Sport (marathons, races, games)</label>
       <label><input type="checkbox" id="evCity" checked> 🏛 City specials (free museums, markets)</label>
     </div>
-    <button id="evGo" class="primary">Search</button>
+    <button id="evGo" class="primary obtn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><span>Search</span></button>
     <div class="fine" id="evNote"></div>
     <ul id="evList"></ul>
-    <button id="evClose">Close</button>
   </div>
 </dialog>
 
@@ -347,7 +355,7 @@
 </dialog>
 
 <script>
-const APP_VERSION = "2.19.4";
+const APP_VERSION = "2.19.5";
 const KEY = "travelplan.v1";
 const FAV_KEY = "travelplan.favs.v1"; // own key, so "Clear list" never touches favorites
 const $ = (id) => document.getElementById(id);
@@ -1456,7 +1464,7 @@ $("newCat").value = "Other";
 const evIso = (d) => d.toISOString().slice(0, 10);
 const evNice = (iso) => new Date(iso + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 $("evBtn").onclick = () => {
-  $("evTitle").textContent = `📅 Events in ${curCity}`;
+  $("evTitle").textContent = `Events in ${curCity}`;
   if (!$("evFrom").value) { const t = new Date(); $("evFrom").value = evIso(t); t.setDate(t.getDate() + 7); $("evTo").value = evIso(t); }
   $("evList").replaceChildren(); $("evNote").textContent = "";
   $("evDlg").showModal();
@@ -1466,14 +1474,15 @@ function evRow(icon, text, url, save) {
   const li = document.createElement("li");
   const t = document.createElement(url ? "a" : "span");
   t.className = "t"; t.textContent = `${icon} ${text}`;
-  if (url) { t.href = url; t.target = "_blank"; t.rel = "noopener"; }
+  if (url) { t.href = url; t.target = "_blank"; t.rel = "noopener"; t.insertAdjacentHTML("beforeend", '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>'); }
   li.append(t);
   if (save) {
-    const b = document.createElement("button"); b.textContent = "☆"; b.title = "Save to this city as a tip";
+    const b = document.createElement("button"); b.title = "Save to this city as a tip"; b.setAttribute("aria-label", "Save " + save.name + " as a tip");
+    b.innerHTML = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg>';
     b.onclick = () => {
-      if (favs.places.some(p => same(p.city, curCity) && same(p.name, save.name))) { b.textContent = "⭐"; return; }
+      if (favs.places.some(p => same(p.city, curCity) && same(p.name, save.name))) { b.classList.add("on"); return; }
       favs.places.push({ name: save.name, city: curCity, cat: "Tips", note: save.note, fav: true });
-      cityRec(curCity); saveFavs(); renderCity(); b.textContent = "⭐";
+      cityRec(curCity); saveFavs(); renderCity(); b.classList.add("on");
     };
     li.append(b);
   }
