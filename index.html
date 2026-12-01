@@ -175,6 +175,9 @@
   #evList li a svg.ico { width: 15px; height: 15px; vertical-align: -2px; margin-left: 4px; opacity: .7; }
   #evDlg .row label { min-width: 0; }
   #evDlg input[type="date"] { width: 100%; min-width: 0; box-sizing: border-box; }
+  .modeseg button { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 13px; color: var(--muted); }
+  .modeseg button.on { color: var(--ink); }
+  .modeseg button.on svg { color: var(--accent); }
   .dlghead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .dlghead h2 { margin: 0; }
   button.iconbtn { background: var(--line); color: var(--muted); padding: 0; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; flex: none; }
@@ -336,10 +339,15 @@
 </dialog>
 
 <dialog id="mapDlg">
-  <h2>Open in Google Maps</h2>
+  <div class="dlghead"><h2>Open in Google Maps</h2><button id="cancelBtn" class="iconbtn" aria-label="Close"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="stack">
-    <label class="small" for="mode">Travel mode</label>
-    <select id="mode">
+    <label class="small" id="modeLbl">Travel mode</label>
+    <div class="seg modeseg" id="modeSeg" role="radiogroup" aria-labelledby="modeLbl">
+      <button data-m="walking" role="radio"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="13" cy="4" r="1.6"/><path d="M10 21l2-6-2.5-2.5L11 8l3 3 3 1M9.5 12.5L8 16l-3 1"/></svg><span>Walk</span></button>
+      <button data-m="driving" role="radio"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 16V11l2-5h10l2 5v5M3 16h18v2H3zM5 11h14"/><circle cx="7.5" cy="18.5" r="1.5"/><circle cx="16.5" cy="18.5" r="1.5"/></svg><span>Drive</span></button>
+      <button data-m="transit" role="radio"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M8 20l1-3M16 20l-1-3"/><circle cx="8.5" cy="14" r=".6"/><circle cx="15.5" cy="14" r=".6"/></svg><span>Transit</span></button>
+    </div>
+    <select id="mode" hidden>
       <option value="walking">Walking</option>
       <option value="driving">Driving</option>
       <option value="transit">Transit (start + end only)</option>
@@ -349,13 +357,12 @@
       <select id="legSel"></select>
       <div class="fine" id="legHint"></div>
     </div>
-    <button class="primary" id="gBtn">Open Google Maps</button>
-    <button id="cancelBtn">Cancel</button>
+    <button class="primary obtn" id="gBtn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span>Open Google Maps</span></button>
   </div>
 </dialog>
 
 <script>
-const APP_VERSION = "2.19.5";
+const APP_VERSION = "2.19.6";
 const KEY = "travelplan.v1";
 const FAV_KEY = "travelplan.favs.v1"; // own key, so "Clear list" never touches favorites
 const $ = (id) => document.getElementById(id);
@@ -1359,6 +1366,7 @@ $("mapBtn").onclick = () => {
 };
 // Transit opens one leg at a time.
 function syncLeg() {
+  document.querySelectorAll("#modeSeg button").forEach(b => { const on = b.dataset.m === $("mode").value; b.classList.toggle("on", on); b.setAttribute("aria-checked", String(on)); });
   if ($("legBox").hidden) { $("legHint").textContent = ""; return; }
   const mode = $("mode").value, sel = $("legSel");
   const all = sel.options[0];
@@ -1367,6 +1375,7 @@ function syncLeg() {
   $("legHint").textContent = mode === "transit" ? "Transit opens one leg at a time. Come back for the next leg." : "";
 }
 $("mode").addEventListener("change", syncLeg);
+document.querySelectorAll("#modeSeg button").forEach(b => b.onclick = () => { $("mode").value = b.dataset.m; syncLeg(); });
 $("legSel").addEventListener("change", syncLeg);
 // The stops to send to the map: the whole list, or one leg.
 function routeItems() {
