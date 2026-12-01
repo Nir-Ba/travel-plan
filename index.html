@@ -109,7 +109,15 @@
   .tile.small .tname { font-size: 15px; }
   .hometop { display: flex; justify-content: space-between; align-items: center; }
   .hometop h1 { margin-bottom: 12px; }
-  #setBtn { background: transparent; font-size: 22px; padding: 6px 8px; color: var(--muted); }
+  #setBtn { background: transparent; padding: 8px; color: var(--muted); border-radius: 50%; display: flex; }
+  #setBtn[aria-expanded="true"] { color: var(--accent); background: var(--line); }
+  svg.ico { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  #setBtn svg.ico { width: 22px; height: 22px; }
+  button.obtn { display: flex; align-items: center; justify-content: center; gap: 8px; }
+  #setPanel button.obtn { background: transparent; border: 1px solid var(--line); color: var(--ink); }
+  #setPanel button.obtn svg { color: var(--accent); }
+  #saveNag button.obtn svg.ico { width: 17px; height: 17px; }
+  .tile.add .flag svg.ico { width: 22px; height: 22px; }
   #citySearch { margin-bottom: 10px; }
   /* City page */
   .topbar { display: flex; justify-content: space-between; align-items: center; }
@@ -181,17 +189,17 @@
 </head>
 <body>
 <main>
-<div id="saveNag" role="status" hidden><span id="saveNagText"></span><button id="saveNagBtn" class="primary">💾 Save backup</button></div>
+<div id="saveNag" role="status" hidden><span id="saveNagText"></span><button id="saveNagBtn" class="primary obtn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></svg><span>Save backup</span></button></div>
 <section id="homeView">
   <div class="hometop">
     <h1>Travel Plan <span id="ver" style="font-size:13px;font-weight:500;color:var(--muted);letter-spacing:0"></span></h1>
-    <button id="setBtn" aria-label="Import and backup" aria-expanded="false" title="Import and backup">⚙︎</button>
+    <button id="setBtn" aria-label="Import and backup" aria-expanded="false" title="Import and backup"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   </div>
   <div class="section" id="setPanel" hidden>
     <div class="imp">
     <div class="impwrap">
-      <button id="impBtn" title="Import the reviewed spreadsheet of your Google Maps places">📥 Import from Maps</button>
-      <button id="impInfoBtn" aria-label="How to get the export" aria-expanded="false">ⓘ</button>
+      <button id="impBtn" title="Import the reviewed spreadsheet of your Google Maps places" class="obtn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><span>Import from Maps</span></button>
+      <button id="impInfoBtn" aria-label="How to get the export" aria-expanded="false" class="obtn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg></button>
     </div>
     <div class="info" id="impInfo" hidden>
       <b>How to import your Google Maps places</b>
@@ -205,7 +213,7 @@
       <div class="fine">Places you already saved are skipped, so you can import again after more fixes.</div>
     </div>
     </div>
-    <button id="backupBtn" style="width:100%;margin-top:8px" title="Save all places as a CSV file. Import it with Import from Maps to restore.">💾 Save backup (.csv)</button>
+    <button id="backupBtn" class="obtn" style="width:100%;margin-top:8px" title="Save all places as a CSV file. Import it with Import from Maps to restore."><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></svg><span>Save backup (.csv)</span></button>
     <input type="file" id="impFile" accept=".csv,text/csv" hidden>
   </div>
   <div class="status" id="homeStatus"></div>
@@ -330,7 +338,7 @@
 </dialog>
 
 <script>
-const APP_VERSION = "2.19.2";
+const APP_VERSION = "2.19.3";
 const KEY = "travelplan.v1";
 const FAV_KEY = "travelplan.favs.v1"; // own key, so "Clear list" never touches favorites
 const $ = (id) => document.getElementById(id);
@@ -474,7 +482,7 @@ function renderHome() {
   g.appendChild(sg);
   if (q && !shown.length) { const e = document.createElement("div"); e.className = "empty"; e.textContent = `No city matches "${q}".`; g.appendChild(e); }
   const add = document.createElement("button"); add.className = "tile add small";
-  add.innerHTML = `<span class="flag">＋</span><span class="tname">Add city</span>`;
+  add.innerHTML = `<span class="flag"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><span class="tname">Add city</span>`;
   add.onclick = () => {
     const name = (prompt("City name, e.g. Tokyo") || "").trim();
     if (!name) return;
