@@ -179,7 +179,14 @@
   button.tbtn[aria-expanded="true"] svg { transform: rotate(45deg); }
   button.routebtn { flex: 1.6 1 0; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 10px; font-size: 15px; border-radius: 12px; white-space: nowrap; }
   button.fab { flex: 0 0 52px; border-radius: 50%; font-size: 26px; font-weight: 400; padding: 0; height: 52px; align-self: center; }
-  #placeDlg textarea { min-height: 90px; }
+  #placeDlg textarea { min-height: 84px; font-size: 16px; line-height: 1.4; background: var(--bg); border-color: transparent; }
+  #placeDlg textarea:focus, #placeDlg input[type=tel]:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
+  #placeDlg input[type=tel] { background: var(--bg); border-color: transparent; font-size: 16px; }
+  #placeDlg label.small { text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 600; margin-top: 4px; }
+  .catpick { display: flex; flex-wrap: wrap; gap: 6px; }
+  .catpick button { display: flex; align-items: center; gap: 5px; padding: 7px 11px; font-size: 14px; font-weight: 500; border-radius: 999px;
+    background: var(--bg); border: 1px solid var(--line); color: var(--ink); }
+  .catpick button.on { background: color-mix(in srgb, var(--accent) 18%, var(--card)); border-color: var(--accent); color: var(--ink); font-weight: 600; }
   #evList { list-style: none; padding: 0; margin: 0; max-height: 45vh; overflow-y: auto; }
   #evList li { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 15px; }
   #evList li a, #evList li span.t { flex: 1; color: var(--ink); text-decoration: none; }
@@ -329,8 +336,9 @@
       <input id="pdPhone" type="tel" inputmode="tel" autocomplete="off" placeholder="+66 81 234 5678">
     </div>
     <div id="pdLinks" class="stack" hidden></div>
-    <label class="small" for="pdCat">Category</label>
-    <select id="pdCat"></select>
+    <label class="small" id="pdCatLbl">Category</label>
+    <div class="catpick" id="pdCatPick" role="radiogroup" aria-labelledby="pdCatLbl"></div>
+    <select id="pdCat" hidden></select>
     <a id="pdMap" class="btnlink" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.1-7-11a7 7 0 0 1 14 0c0 4.9-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><span>Open in Google Maps</span></a>
     <div class="pdfoot">
       <button class="pddel" id="pdDel" aria-label="Delete this place"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg><span>Delete</span></button>
@@ -379,7 +387,7 @@
 </dialog>
 
 <script>
-const APP_VERSION = "2.19.9";
+const APP_VERSION = "2.20.0";
 const KEY = "travelplan.v1";
 const FAV_KEY = "travelplan.favs.v1"; // own key, so "Clear list" never touches favorites
 const $ = (id) => document.getElementById(id);
@@ -613,6 +621,7 @@ function openPlace(p) {
 // A tip has no map link. Phone numbers, emails and web links in its text become buttons.
 function syncPanel() {
   const tip = $("pdCat").value === "Tips";
+  document.querySelectorAll("#pdCatPick button").forEach(b => { const on = b.dataset.c === $("pdCat").value; b.classList.toggle("on", on); b.setAttribute("aria-checked", String(on)); });
   $("pdMap").hidden = tip; $("pdPhoneBox").hidden = !tip;
   $("pdNoteLbl").textContent = tip ? "Details (phone, price, how to book…)" : "Note";
   const box = $("pdLinks"); box.innerHTML = "";
@@ -1488,6 +1497,10 @@ $("newCat").addEventListener("change", () => {
   if (tip) hideSug();
 });
 $("pdCat").addEventListener("change", syncPanel);
+// Category: one tap on a chip (the hidden select keeps the value for the rest of the code).
+CATS.forEach(k => { const b = document.createElement("button"); b.type = "button"; b.dataset.c = k; b.setAttribute("role", "radio");
+  const i = document.createElement("span"); i.textContent = CAT_ICON[k]; const t = document.createElement("span"); t.textContent = k;
+  b.append(i, t); b.onclick = () => { $("pdCat").value = k; $("pdCat").dispatchEvent(new Event("change")); }; $("pdCatPick").appendChild(b); });
 $("pdNote").addEventListener("input", syncPanel);
 $("pdPhone").addEventListener("input", syncPanel);
 $("placeDlg").addEventListener("close", closePlace);
