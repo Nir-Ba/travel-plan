@@ -267,9 +267,19 @@
   li.fplace.tip .pico { background: color-mix(in srgb, var(--card) 70%, #e0a400); }
   li.fplace.hl { background: color-mix(in srgb, var(--card) 80%, var(--accent)); border-color: var(--accent); transition: background .3s; }
   /* Import from Google Maps: how-to shows on hover (Mac) or on ⓘ tap (iPhone) */
-  .impwrap { position: relative; display: flex; gap: 8px; }
-  .impwrap #impBtn { flex: 1; }
-  .impwrap #impInfoBtn { flex: 0 0 48px; font-size: 18px; }
+  .setcard { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 6px 0; }
+  .sethead { font-size: 13px; font-weight: 600; color: var(--muted); padding: 8px 14px 4px; }
+  .setrow { display: flex; align-items: center; gap: 6px; padding-right: 10px; border-top: 1px solid var(--line); }
+  .imp > .setrow:first-child { border-top: 0; }
+  button.setbtn { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 12px 6px 12px 14px; background: transparent; color: var(--ink); text-align: left; border-radius: 0; }
+  button.setbtn > svg.ico { width: 16px; height: 16px; color: var(--muted); }
+  .setico { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; flex: none; background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--accent); }
+  .setico svg.ico { width: 18px; height: 18px; }
+  .settxt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  .settxt b { font-size: 15px; font-weight: 600; }
+  .settxt small { font-size: 12px; color: var(--muted); font-weight: 400; }
+  #impInfoBtn[aria-expanded="true"] { color: var(--accent); }
+  .setcard .info { margin: 0 14px 10px; background: var(--bg); border: 0; }
   .info { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-top: 8px; font-size: 14px; }
   .info ol { margin: 6px 0 0; padding-left: 20px; }
   .info a { color: var(--accent); }
@@ -284,11 +294,12 @@
     <h1>Travel Plan <span id="ver" style="font-size:13px;font-weight:500;color:var(--muted);letter-spacing:0"></span></h1>
     <button id="setBtn" aria-label="Import and backup" aria-expanded="false" title="Import and backup"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   </div>
-  <div class="section" id="setPanel" hidden>
+  <div class="section setcard" id="setPanel" hidden>
+    <div class="sethead">Import and backup</div>
     <div class="imp">
-    <div class="impwrap">
-      <button id="impBtn" title="Import the reviewed spreadsheet of your Google Maps places" class="obtn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><span>Import from Maps</span></button>
-      <button id="impInfoBtn" aria-label="How to get the export" aria-expanded="false" class="obtn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg></button>
+    <div class="setrow">
+      <button id="impBtn" class="setbtn" title="Import the reviewed spreadsheet of your Google Maps places"><span class="setico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></span><span class="settxt"><b>Import from Google Maps</b><small>The reviewed CSV from Google Takeout</small></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+      <button id="impInfoBtn" class="iconbtn" aria-label="How to get the export" aria-expanded="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg></button>
     </div>
     <div class="info" id="impInfo" hidden>
       <b>How to import your Google Maps places</b>
@@ -297,12 +308,14 @@
         <li>On the Mac, unzip it to <b>Downloads/Takeout</b> and run <code>tools/takeout_to_sheet.py</code>. It makes <b>Travel Plan import.csv</b>.</li>
         <li>Open it in Excel. Fix <b>City</b> and <b>Category</b>. Rows marked CHECK or NOT FOUND need a look. Set <b>Include</b> to <b>no</b> to skip a row.</li>
         <li>Excel: <b>File › Save As</b>, format <b>CSV UTF-8 (Comma delimited)</b>. Plain “CSV” breaks Hebrew.</li>
-        <li>Tap <b>Import from Maps</b> and choose that CSV.</li>
+        <li>Tap <b>Import from Google Maps</b> and choose that CSV.</li>
       </ol>
       <div class="fine">Places you already saved are skipped, so you can import again after more fixes.</div>
     </div>
     </div>
-    <button id="backupBtn" class="obtn" style="width:100%;margin-top:8px" title="Save all places as a CSV file. Import it with Import from Maps to restore."><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></svg><span>Save backup (.csv)</span></button>
+    <div class="setrow">
+      <button id="backupBtn" class="setbtn" title="Save all places as a CSV file. Import it with Import from Google Maps to restore."><span class="setico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></svg></span><span class="settxt"><b>Save backup</b><small>All places as a CSV file. Import it to restore.</small></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+    </div>
     <input type="file" id="impFile" accept=".csv,text/csv" hidden>
   </div>
   <div class="status" id="homeStatus"></div>
@@ -434,7 +447,7 @@
 </dialog>
 
 <script>
-const APP_VERSION = "2.20.7";
+const APP_VERSION = "2.20.8";
 const KEY = "travelplan.v1";
 const FAV_KEY = "travelplan.favs.v1"; // own key, so "Clear list" never touches favorites
 const $ = (id) => document.getElementById(id);
