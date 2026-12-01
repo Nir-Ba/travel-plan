@@ -103,19 +103,25 @@
   dialog .stack { display: flex; flex-direction: column; gap: 10px; }
   .ctrls button.fav.on { color: #e0a400; }
   /* Home: one square per city */
-  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-  .tile { aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-    background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 5px; text-align: center; }
-  .tile .flag { font-size: 28px; line-height: 1; }
-  .tile .tname { font-size: 14px; line-height: 1.15; font-weight: 700; word-break: break-word; }
-  .tile .tcount { font-size: 11px; color: var(--muted); font-weight: 500; }
-  .tile.add { border-style: dashed; background: transparent; color: var(--muted); }
-  /* Cities with no places yet, and the add tile: small, at the end */
-  .tile.small { aspect-ratio: auto; flex-direction: row; justify-content: flex-start; gap: 8px; padding: 10px 12px; text-align: left; }
-  .tile.small .flag { font-size: 22px; }
-  .smallgrid { grid-column: 1 / -1; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .tile { position: relative; display: grid; grid-template-rows: 1fr auto auto; align-items: end; justify-items: start; gap: 2px; min-height: 112px;
+    padding: 14px; text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 16px; color: var(--ink);
+    box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+  .tile:active { transform: scale(.98); }
+  .tile .flag { align-self: start; font-size: 26px; line-height: 1; }
+  .tile .tname { font-size: 17px; line-height: 1.2; font-weight: 700; word-break: break-word; }
+  .tile .tcount { display: flex; align-items: center; gap: 4px; font-size: 13px; color: var(--muted); font-weight: 500; }
+  .tile .tcount svg.ico { width: 14px; height: 14px; color: var(--accent); }
+  .tile .tchev { position: absolute; top: 14px; right: 12px; width: 18px; height: 18px; color: var(--muted); }
+  .tile.add { border-style: dashed; background: transparent; color: var(--muted); box-shadow: none; }
+  /* Cities with no places yet, and the add tile: one-line rows, at the end */
+  .tile.small { min-height: 0; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 14px; }
+  .tile.small .flag { align-self: center; font-size: 20px; }
+  .tile.small .tname { flex: 1; font-size: 15px; font-weight: 600; }
+  .tile.small .tchev { position: static; width: 16px; height: 16px; }
+  .tile.add .tchev { display: none; }
+  .smallgrid { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 4px; }
   #cityMap { height: 230px; border-radius: 14px; border: 1px solid var(--line); margin-bottom: 10px; z-index: 0; }
-  .tile.small .tname { font-size: 15px; }
   .hometop { display: flex; justify-content: space-between; align-items: center; }
   .hometop h1 { margin-bottom: 12px; }
   #setBtn { background: transparent; padding: 8px; color: var(--muted); border-radius: 50%; display: flex; }
@@ -362,7 +368,7 @@
 </dialog>
 
 <script>
-const APP_VERSION = "2.19.7";
+const APP_VERSION = "2.19.8";
 const KEY = "travelplan.v1";
 const FAV_KEY = "travelplan.favs.v1"; // own key, so "Clear list" never touches favorites
 const $ = (id) => document.getElementById(id);
@@ -488,6 +494,10 @@ function tile(c, n, small) {
   const parts = [["flag", flag(c.cc)], ["tname", c.name]];
   if (!small) parts.push(["tcount", n === 1 ? "1 place" : `${n} places`]);
   for (const [cls, txt] of parts) { const s = document.createElement("span"); s.className = cls; s.textContent = txt; b.appendChild(s); }
+  const pin = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.1-7-11a7 7 0 0 1 14 0c0 4.9-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>';
+  if (!small) b.querySelector(".tcount").insertAdjacentHTML("afterbegin", pin);
+  b.insertAdjacentHTML("beforeend", '<svg class="ico tchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>');
+  b.setAttribute("aria-label", small ? c.name + ", no places yet" : `${c.name}, ${n} place${n === 1 ? "" : "s"}`);
   b.onclick = () => go("city", c.name);
   return b;
 }
