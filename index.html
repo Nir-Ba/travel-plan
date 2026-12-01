@@ -57,8 +57,17 @@
   .name { display: block; font-weight: 600; font-size: 17px; word-wrap: break-word; color: var(--ink); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
   .desc { color: var(--muted); font-size: 15px; margin-top: 2px; }
   .desc a { color: var(--accent); text-decoration: none; }
-  .ctrls { display: grid; grid-template-columns: repeat(2, auto); gap: 4px; }
-  .ctrls button { padding: 6px 10px; font-size: 15px; min-width: 40px; }
+  .ctrls { display: flex; gap: 0; margin: -4px -4px 0 0; }
+  .ctrls button { padding: 0; width: 32px; height: 34px; display: grid; place-items: center; background: transparent; color: var(--muted); border-radius: 10px; }
+  .ctrls button:not(:disabled):active { background: var(--line); }
+  .ctrls button:disabled { opacity: .25; }
+  .ctrls svg.ico { width: 20px; height: 20px; }
+  .ctrls button.fav.on svg.ico { fill: currentColor; }
+  .toolbar .plainbtn { flex: 1; background: transparent; color: var(--ink); }
+  .toolbar .plainbtn svg { color: var(--accent); }
+  .toolbar #mapBtn { flex: 1.3; }
+  #bestBtn { justify-content: flex-start; gap: 6px; margin-bottom: 8px; }
+  #bestBtn svg.ico { width: 17px; height: 17px; }
   .ctrls button.del { color: var(--danger); }
   .empty { color: var(--muted); text-align: center; padding: 20px 0; }
   .actions { position: sticky; bottom: 0; padding-top: 10px; background: linear-gradient(transparent, var(--bg) 30%); }
@@ -267,14 +276,14 @@
   <h1 id="planTitle">Route</h1>
 
   <p class="fine" style="margin:-8px 0 12px">To add or remove places, go back to the city page and choose them there.</p>
-  <button id="bestBtn" class="link" hidden>⇅ Best order (shortest walk)</button>
+  <button id="bestBtn" class="link obtn" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16M4 17l3 3 3-3M17 20V4M14 7l3-3 3 3"/></svg><span>Best order (shortest walk)</span></button>
   <ol id="list"></ol>
 
   <div class="actions">
     <div class="status" id="status"></div>
-    <div class="row">
-      <button class="primary" id="startBtn">Get descriptions</button>
-      <button class="primary" id="mapBtn">To map</button>
+    <div class="toolbar">
+      <button class="obtn plainbtn" id="startBtn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 10h14M5 14h10M5 18h7"/></svg><span>Descriptions</span></button>
+      <button class="primary obtn" id="mapBtn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.1-7-11a7 7 0 0 1 14 0c0 4.9-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><span>Open map</span></button>
     </div>
   </div>
 </section>
@@ -338,7 +347,7 @@
 </dialog>
 
 <script>
-const APP_VERSION = "2.19.3";
+const APP_VERSION = "2.19.4";
 const KEY = "travelplan.v1";
 const FAV_KEY = "travelplan.favs.v1"; // own key, so "Clear list" never touches favorites
 const $ = (id) => document.getElementById(id);
@@ -921,12 +930,13 @@ function render() {
       body.append(d);
     }
     const c = document.createElement("div"); c.className = "ctrls";
-    const up = btn("▲", "Move up", () => move(i, -1)); up.disabled = i === 0;
-    const dn = btn("▼", "Move down", () => move(i, 1)); dn.disabled = i === n - 1;
+    const ico = (b, d) => { b.innerHTML = `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`; return b; };
+    const up = ico(btn("▲", "Move up", () => move(i, -1)), '<path d="M6 15l6-6 6 6"/>'); up.disabled = i === 0;
+    const dn = ico(btn("▼", "Move down", () => move(i, 1)), '<path d="M6 9l6 6 6-6"/>'); dn.disabled = i === n - 1;
     const rec = favs.places[favIndex(p)], isFav = !!(rec && rec.fav);
     const fav = btn(isFav ? "★" : "☆", isFav ? "Unmark as favorite" : "Mark as favorite", () => toggleFav(p));
-    fav.className = isFav ? "fav on" : "fav";
-    const del = btn("✕", "Remove", () => { list().splice(i, 1); save(); render(); }); del.className = "del";
+    fav.className = isFav ? "fav on" : "fav"; ico(fav, '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>');
+    const del = ico(btn("✕", "Remove", () => { list().splice(i, 1); save(); render(); }), '<path d="M6 6l12 12M18 6L6 18"/>'); del.className = "del";
     c.append(fav, up, dn, del);
     li.append(num, body, c);
     ol.appendChild(li);
