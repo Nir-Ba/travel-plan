@@ -280,10 +280,10 @@
     <label class="small" for="newLink" style="display:block;margin-top:8px">Google Maps link (optional)</label>
     <input id="newLink" type="url" inputmode="url" placeholder="Paste a Google Maps link" autocomplete="off">
     <div id="linkNote" class="small" hidden></div>
-    <div class="row" style="margin-top:8px">
-      <select id="newCat" aria-label="Category"></select>
-      <button id="newFavBtn" class="primary">Save</button>
-    </div>
+    <label class="small" id="newCatLbl" style="display:block;margin-top:10px">Category</label>
+    <div class="catpick" id="newCatPick" role="radiogroup" aria-labelledby="newCatLbl"></div>
+    <select id="newCat" hidden></select>
+    <button id="newFavBtn" class="primary" style="width:100%;margin-top:10px">Save</button>
   </div>
   <div id="cityMap" hidden aria-label="Map of the places. Tap a pin to choose it."></div>
   <div class="chips" id="catChips" role="group" aria-label="Filter by category"></div>
@@ -387,7 +387,7 @@
 </dialog>
 
 <script>
-const APP_VERSION = "2.20.0";
+const APP_VERSION = "2.20.1";
 const KEY = "travelplan.v1";
 const FAV_KEY = "travelplan.favs.v1"; // own key, so "Clear list" never touches favorites
 const $ = (id) => document.getElementById(id);
@@ -621,7 +621,7 @@ function openPlace(p) {
 // A tip has no map link. Phone numbers, emails and web links in its text become buttons.
 function syncPanel() {
   const tip = $("pdCat").value === "Tips";
-  document.querySelectorAll("#pdCatPick button").forEach(b => { const on = b.dataset.c === $("pdCat").value; b.classList.toggle("on", on); b.setAttribute("aria-checked", String(on)); });
+  syncCatPick("pdCat", "pdCatPick");
   $("pdMap").hidden = tip; $("pdPhoneBox").hidden = !tip;
   $("pdNoteLbl").textContent = tip ? "Details (phone, price, how to book…)" : "Note";
   const box = $("pdLinks"); box.innerHTML = "";
@@ -786,7 +786,7 @@ function showSug(list) {
     b.textContent = `${CAT_ICON[s.cat]} ${s.name}`;
     const sub = document.createElement("span"); sub.className = "ssub"; sub.textContent = `${s.cat} · ${s.sub}`;
     b.appendChild(sub);
-    b.onclick = () => { $("newFav").value = s.name; $("newCat").value = s.cat; sugPick = s; hideSug(); };
+    b.onclick = () => { $("newFav").value = s.name; $("newCat").value = s.cat; $("newCat").dispatchEvent(new Event("change")); sugPick = s; hideSug(); };
     li.appendChild(b); ul.appendChild(li);
   });
 }
@@ -1497,10 +1497,17 @@ $("newCat").addEventListener("change", () => {
   if (tip) hideSug();
 });
 $("pdCat").addEventListener("change", syncPanel);
-// Category: one tap on a chip (the hidden select keeps the value for the rest of the code).
-CATS.forEach(k => { const b = document.createElement("button"); b.type = "button"; b.dataset.c = k; b.setAttribute("role", "radio");
-  const i = document.createElement("span"); i.textContent = CAT_ICON[k]; const t = document.createElement("span"); t.textContent = k;
-  b.append(i, t); b.onclick = () => { $("pdCat").value = k; $("pdCat").dispatchEvent(new Event("change")); }; $("pdCatPick").appendChild(b); });
+// Category: one tap on a chip. The hidden select keeps the value for the rest of the code.
+function catPick(selId, pickId) {
+  CATS.forEach(k => { const b = document.createElement("button"); b.type = "button"; b.dataset.c = k; b.setAttribute("role", "radio");
+    const i = document.createElement("span"); i.textContent = CAT_ICON[k]; const t = document.createElement("span"); t.textContent = k;
+    b.append(i, t); b.onclick = () => { $(selId).value = k; $(selId).dispatchEvent(new Event("change")); }; $(pickId).appendChild(b); });
+}
+function syncCatPick(selId, pickId) {
+  document.querySelectorAll(`#${pickId} button`).forEach(b => { const on = b.dataset.c === $(selId).value; b.classList.toggle("on", on); b.setAttribute("aria-checked", String(on)); });
+}
+catPick("pdCat", "pdCatPick"); catPick("newCat", "newCatPick");
+$("newCat").addEventListener("change", () => syncCatPick("newCat", "newCatPick"));
 $("pdNote").addEventListener("input", syncPanel);
 $("pdPhone").addEventListener("input", syncPanel);
 $("placeDlg").addEventListener("close", closePlace);
@@ -1512,7 +1519,7 @@ $("pdDel").onclick = () => {
   curPlace = null; favs.places.splice(favs.places.indexOf(p), 1); picked.delete(pkey(p));
   saveFavs(); $("placeDlg").close(); renderCity(); cityStatus(`Deleted "${p.name}".`);
 };
-$("newCat").value = "Other";
+$("newCat").value = "Other"; syncCatPick("newCat", "newCatPick");
 
 // ---- Events: public holidays from Nager.Date (free, no key) + Google search links for the rest ----
 const evIso = (d) => d.toISOString().slice(0, 10);
