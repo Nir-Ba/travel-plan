@@ -106,6 +106,9 @@
   #saveNag[hidden] { display: none; }
   #saveNag button { padding: 8px 10px; white-space: nowrap; }
   .fine { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .herechk { display: flex; align-items: center; gap: 8px; font-size: 15px; cursor: pointer; }
+  .herechk input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+  #hereHint:empty, #legHint:empty { display: none; }
   [hidden] { display: none !important; }
   dialog { border: 0; border-radius: 16px; background: var(--card); color: var(--ink); padding: 20px; width: min(92vw, 380px); }
   dialog::backdrop { background: rgba(0,0,0,.45); }
@@ -445,6 +448,8 @@
       <option value="driving">Driving</option>
       <option value="transit">Transit (start + end only)</option>
     </select>
+    <label class="herechk"><input type="checkbox" id="fromHere"> 📍 Start from my location</label>
+    <div class="fine" id="hereHint"></div>
     <div id="legBox" class="stack" hidden>
       <label class="small" for="legSel">Route</label>
       <select id="legSel"></select>
@@ -455,7 +460,7 @@
 </dialog>
 
 <script>
-const APP_VERSION = "2.20.11";
+const APP_VERSION = "2.21.0";
 const KEY = "travelplan.v1";
 const FAV_KEY = "travelplan.favs.v1"; // own key, so "Clear list" never touches favorites
 const $ = (id) => document.getElementById(id);
@@ -468,7 +473,7 @@ function load() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
     if (s && Array.isArray(s.places)) state = { city: s.city || "", places: s.places, legs: s.legs || {},
-      cityCC: s.cityCC, cityCCFor: s.cityCCFor, lastLeg: s.lastLeg };
+      cityCC: s.cityCC, cityCCFor: s.cityCCFor, lastLeg: s.lastLeg, fromHere: !!s.fromHere };
   } catch (e) { console.warn("load: route state unreadable", e); }
 }
 function applyMode() {
@@ -804,7 +809,7 @@ function gChosenUrl(ps) {
 const MAX_STOPS = 11; // origin + destination + 9 waypoints
 function dirUrl(stops, mode) {
   const u = new URL("https://www.google.com/maps/dir/");
-  u.searchParams.set("api", "1"); u.searchParams.set("origin", stops[0]);
+  u.searchParams.set("api", "1"); if (stops[0]) u.searchParams.set("origin", stops[0]); // no origin = start from the phone's location
   u.searchParams.set("destination", stops[stops.length - 1]); u.searchParams.set("travelmode", mode);
   if (stops.length > 2 && mode !== "transit") u.searchParams.set("waypoints", stops.slice(1, -1).map(x => x.replace(/\|/g, " ")).join("|")); // | separates stops
   return u.toString();
@@ -1433,7 +1438,9 @@ function fmtPrice(usd, cur) {
 }
 
 // ---- Map links ----
-const stops = () => routeItems().map(p => placeQ(p, state.city));
+// "My location" is sent as lat,lon. Without a fix it is null, and dirUrl leaves the origin out:
+// Google Maps then starts from the phone's own location.
+const stops = () => routeItems().map(p => p.here ? hereQ : placeQ(p, state.city));
 const googleUrl = (mode) => dirUrl(stops(), mode);
 
 // Free geocoding from OpenStreetMap data: Photon first (fuzzy, finds more shops),
@@ -1491,30 +1498,62 @@ $("bestBtn").onclick = async () => {
 $("mapBtn").onclick = () => {
   if (list().length < 2) { setStatus("Add at least 2 places."); return; }
   if (list().length > MAX_STOPS) setStatus("Note: Google Maps may drop stops after the first 9 waypoints.");
-  if ($("mode").value === "transit") $("mode").value = "walking";
-  // 3+ stops: pick one leg (1→2, 2→3, …) or the whole route.
-  const items = list(), sel = $("legSel");
-  $("legBox").hidden = items.length <= 2;
-  if (!$("legBox").hidden) {
-    sel.innerHTML = "";
-    sel.add(new Option(`Whole route: ${items.map(c => c.name).join(" → ")}`, "all"));
-    for (let k = 0; k < items.length - 1; k++) sel.add(new Option(`${k + 1}→${k + 2}: ${items[k].name} → ${items[k + 1].name}`, String(k)));
-    // After a one-leg map, offer the next leg.
-    const next = state.lastLeg ? state.lastLeg.k + 1 : -1;
-    sel.value = next >= 0 && next < items.length - 1 ? String(next) : "all";
-  }
-  syncLeg();
+  // After a one-leg map, offer the next leg in the same mode (Transit stays on for leg 2, 3, …).
+  const L = state.lastLeg, n = mapItems().length;
+  const goOn = L && L.k + 1 < n - 1 && !!L.here === !!state.fromHere;
+  $("mode").value = goOn && L.mode ? L.mode : $("mode").value === "transit" ? "walking" : $("mode").value;
+  $("fromHere").checked = !!state.fromHere;
+  buildLegs(goOn ? L.k + 1 : -1);
+  hereQ = null; $("hereHint").textContent = ""; // a fresh position each time, you may have moved
+  if (state.fromHere) fetchHere();
   $("mapDlg").showModal();
 };
-// Transit opens one leg at a time.
+// Places for the map: "My location" first when the box is ticked, then the route.
+const HERE = { name: "My location", here: true };
+const mapItems = () => (state.fromHere ? [HERE] : []).concat(list());
+// 3+ stops: pick one leg (1→2, 2→3, …) or the whole route.
+function buildLegs(pick) {
+  const items = mapItems(), sel = $("legSel");
+  $("legBox").hidden = items.length <= 2;
+  sel.innerHTML = "";
+  if (!$("legBox").hidden) {
+    sel.add(new Option(`Whole route: ${items.map(c => c.name).join(" → ")}`, "all"));
+    for (let k = 0; k < items.length - 1; k++) sel.add(new Option(`${k + 1}→${k + 2}: ${items[k].name} → ${items[k + 1].name}`, String(k)));
+    sel.value = pick >= 0 && pick < items.length - 1 ? String(pick) : "all";
+  }
+  syncLeg();
+}
+// Your position, asked for when the box is ticked, so it is ready before the tap on Open.
+let hereQ = null, hereAsk = null;
+function fetchHere() {
+  if (hereQ || hereAsk) return;
+  if (!navigator.geolocation) { $("hereHint").textContent = "This browser cannot share your location. Google Maps will start from where the phone is."; console.log("Travel Plan here: no geolocation API"); return; }
+  $("hereHint").textContent = "Finding your location…";
+  hereAsk = new Promise(res => navigator.geolocation.getCurrentPosition(
+    p => { hereQ = `${p.coords.latitude.toFixed(6)},${p.coords.longitude.toFixed(6)}`; $("hereHint").textContent = "Starts from where you are now."; console.log("Travel Plan here: got position"); res(); },
+    e => { console.log("Travel Plan here: no position", e.code, e.message); $("hereHint").textContent = e.code === 1 ? "Location is off for this app. Google Maps will start from where the phone is." : "Could not find your location. Google Maps will start from where the phone is."; res(); },
+    { enableHighAccuracy: true, timeout: 10000, maximumAge: 120000 }))
+    .finally(() => { hereAsk = null; });
+}
+$("fromHere").addEventListener("change", () => {
+  state.fromHere = $("fromHere").checked; state.lastLeg = null; save();
+  if (state.fromHere) fetchHere(); else $("hereHint").textContent = "";
+  buildLegs(-1);
+});
+// Transit opens one leg at a time: the button says which leg.
 function syncLeg() {
   document.querySelectorAll("#modeSeg button").forEach(b => { const on = b.dataset.m === $("mode").value; b.classList.toggle("on", on); b.setAttribute("aria-checked", String(on)); });
-  if ($("legBox").hidden) { $("legHint").textContent = ""; return; }
-  const mode = $("mode").value, sel = $("legSel");
+  const label = $("gBtn").querySelector("span");
+  if ($("legBox").hidden) { $("legHint").textContent = ""; label.textContent = "Open Google Maps"; return; }
+  const mode = $("mode").value, sel = $("legSel"), legs = sel.options.length - 1;
   const all = sel.options[0];
   all.disabled = mode === "transit";
   if (all.disabled && sel.value === "all") sel.value = "0";
-  $("legHint").textContent = mode === "transit" ? "Transit opens one leg at a time. Come back for the next leg." : "";
+  const k = sel.value === "all" ? -1 : +sel.value, items = mapItems();
+  label.textContent = k < 0 ? "Open Google Maps" : `Open leg ${k + 1} of ${legs}`;
+  $("legHint").textContent = mode !== "transit" ? "" :
+    `Google Maps has no transit route with stops in between, so it goes one leg at a time. This leg: ${items[k].name} → ${items[k + 1].name}.` +
+    (k + 1 < legs ? ` Come back here after it for leg ${k + 2}.` : " This is the last leg.");
 }
 $("mode").addEventListener("change", syncLeg);
 document.querySelectorAll("#modeSeg button").forEach(b => b.onclick = () => { $("mode").value = b.dataset.m; syncLeg(); });
@@ -1523,16 +1562,20 @@ $("legSel").addEventListener("change", syncLeg);
 function routeItems() {
   if (!$("legBox").hidden && $("legSel").value !== "all") {
     const k = +$("legSel").value;
-    return list().slice(k, k + 2);
+    return mapItems().slice(k, k + 2);
   }
-  return list();
+  return mapItems();
 }
 function rememberLeg() {
   const v = $("legBox").hidden ? "all" : $("legSel").value;
-  state.lastLeg = v === "all" ? null : { k: +v };
+  state.lastLeg = v === "all" ? null : { k: +v, mode: $("mode").value, here: !!state.fromHere };
   save();
 }
-$("gBtn").onclick = () => { rememberLeg(); const u = googleUrl($("mode").value); $("mapDlg").close(); STANDALONE && appUrl(u) ? openOut(u) : (location.href = u); };
+$("gBtn").onclick = () => {
+  rememberLeg(); const u = googleUrl($("mode").value); $("mapDlg").close();
+  if (state.fromHere) console.log("Travel Plan here: origin", hereQ ? "lat,lon" : "left out (phone location)");
+  STANDALONE && appUrl(u) ? openOut(u) : (location.href = u);
+};
 $("cancelBtn").onclick = () => $("mapDlg").close();
 
 // Home
