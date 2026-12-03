@@ -66,6 +66,7 @@
   .toolbar .plainbtn { flex: 1; background: transparent; color: var(--ink); }
   .toolbar .plainbtn svg { color: var(--accent); }
   .toolbar #mapBtn { flex: 1.3; }
+  .toolbar #suggestBtn { white-space: nowrap; }
   #bestBtn { justify-content: flex-start; gap: 6px; margin-bottom: 8px; }
   #bestBtn svg.ico { width: 17px; height: 17px; }
   .ctrls button.del { color: var(--danger); }
@@ -108,7 +109,24 @@
   .fine { font-size: 12px; color: var(--muted); margin-top: 4px; }
   .herechk { display: flex; align-items: center; gap: 8px; font-size: 15px; cursor: pointer; }
   .herechk input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
-  #hereHint:empty, #legHint:empty { display: none; }
+  #hereHint:empty, #legHint:empty, #sugMsg:empty { display: none; }
+  /* Suggest me: a small drawing of the route, then one row per leg */
+  #sugDlg { width: min(94vw, 460px); max-height: 88vh; overflow: auto; }
+  .sugpic svg { width: 100%; height: auto; display: block; background: var(--bg); border-radius: 12px; }
+  .sugpic text { font: 600 11px -apple-system, system-ui, sans-serif; fill: var(--ink); paint-order: stroke; stroke: var(--bg); stroke-width: 3px; }
+  .sugpic .num { fill: var(--accent-ink); stroke: none; font-size: 11px; }
+  .suglegend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); }
+  .suglegend i { display: inline-block; width: 18px; height: 0; margin-right: 5px; vertical-align: middle; border-top: 3px solid; }
+  .suglegend .lw { border-top-style: dashed; color: var(--accent); }
+  .suglegend .lt { color: #2f6fdf; }
+  .suglegend .lc { color: #e08a1e; }
+  .suglist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .suglist li { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+  .suglist .sh { font-size: 13px; color: var(--muted); }
+  .suglist .sb { font-weight: 600; font-size: 15px; margin: 2px 0; }
+  .suglist .sr { font-size: 13px; }
+  .suglist .sa { font-size: 13px; color: var(--muted); }
+  .suglist a { font-size: 13px; color: var(--accent); text-decoration: none; display: inline-block; margin-top: 4px; }
   [hidden] { display: none !important; }
   dialog { border: 0; border-radius: 16px; background: var(--card); color: var(--ink); padding: 20px; width: min(92vw, 380px); }
   dialog::backdrop { background: rgba(0,0,0,.45); }
@@ -389,7 +407,7 @@
   <div class="actions">
     <div class="status" id="status"></div>
     <div class="toolbar">
-      <button class="obtn plainbtn" id="startBtn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 10h14M5 14h10M5 18h7"/></svg><span>Descriptions</span></button>
+      <button class="obtn plainbtn" id="suggestBtn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.9V16h5v-.2c0-.8.4-1.5 1-1.9A6 6 0 0 0 12 3z"/></svg><span>Suggest me</span></button>
       <button class="primary obtn" id="mapBtn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.1-7-11a7 7 0 0 1 14 0c0 4.9-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><span>Open map</span></button>
     </div>
   </div>
@@ -434,6 +452,17 @@
   </div>
 </dialog>
 
+<dialog id="sugDlg">
+  <div class="dlghead"><h2>How to get there</h2><button id="sugClose" class="iconbtn" aria-label="Close"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="stack">
+    <label class="herechk"><input type="checkbox" id="sugHere"> 📍 Start from my location</label>
+    <div id="sugPic" class="sugpic"></div>
+    <div class="suglegend"><span><i class="lw"></i>Walk</span><span><i class="lt"></i>Metro / bus</span><span><i class="lc"></i>Taxi / car</span></div>
+    <div class="fine" id="sugMsg"></div>
+    <ol id="sugList" class="suglist"></ol>
+    <div class="fine">Walk paths come from OpenStreetMap. Times and prices are rough.</div>
+  </div>
+</dialog>
 <dialog id="mapDlg">
   <div class="dlghead"><h2>Open in Google Maps</h2><button id="cancelBtn" class="iconbtn" aria-label="Close"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="stack">
@@ -460,7 +489,7 @@
 </dialog>
 
 <script>
-const APP_VERSION = "2.21.0";
+const APP_VERSION = "2.22.0";
 const KEY = "travelplan.v1";
 const FAV_KEY = "travelplan.favs.v1"; // own key, so "Clear list" never touches favorites
 const $ = (id) => document.getElementById(id);
@@ -1192,7 +1221,7 @@ function move(i, d) {
 async function relegs() {
   save(); render(); setStatus("");
   try { await buildCityLegs(); setStatus(""); }
-  catch (e) { console.warn("Travel Plan relegs: legs not rebuilt", e); setStatus("Could not update the legs. Tap Descriptions to try again."); }
+  catch (e) { console.warn("Travel Plan relegs: legs not rebuilt", e); setStatus("Could not update the legs. Tap Suggest me to try again."); }
   save(); render();
 }
 
@@ -1272,7 +1301,7 @@ function bestOrder(ps) {
 }
 async function start() {
   if (!state.places.length) { setStatus("Add places first."); return; }
-  $("startBtn").disabled = true;
+  $("suggestBtn").disabled = true;
   // Only look up new places, or all of them if the city changed.
   const todo = state.places.filter(p => p.lookedUpFor !== state.city || p.desc === undefined);
   let done = 0, failed = 0;
@@ -1291,7 +1320,7 @@ async function start() {
   await buildCityLegs();
   save(); render();
   setStatus(failed ? `Done. ${failed} lookup(s) failed (check internet).` : "Done.");
-  $("startBtn").disabled = false;
+  $("suggestBtn").disabled = false;
 }
 
 // ---- Rough prices: price level per country ----
@@ -1481,7 +1510,7 @@ async function geocode(place, city) {
 }
 
 // ---- Wire up ----
-$("startBtn").onclick = start;
+// Descriptions load by themselves when you tap Route. "Suggest me" (below) tries again if something is missing.
 $("bestBtn").onclick = async () => {
   const before = state.places.map(p => p.name).join("|"), km0 = routeKm(state.places);
   state.places = bestOrder(state.places);
@@ -1577,6 +1606,157 @@ $("gBtn").onclick = () => {
   STANDALONE && appUrl(u) ? openOut(u) : (location.href = u);
 };
 $("cancelBtn").onclick = () => $("mapDlg").close();
+
+// ---- Suggest me: a drawing of the route and the best way for each leg ----
+// Rules: more than 1 km → metro / bus (or taxi / car). A real walking path of 1 km or less → walk.
+// A short straight line with a long walking path means a river, rail line or block is in the way → no walk.
+const escH = (s) => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const distTxt = (k) => k < 1 ? `${Math.max(50, Math.round(k * 20) * 50)} m` : `${k.toFixed(1)} km`;
+const walkMin = (k) => k / 4.5 * 60;
+const walkCache = new Map();
+// Real walking path from OpenStreetMap (free, no key, CORS ok). Errors are not kept, so the next try asks again.
+async function walkPath(a, b) {
+  const key = [a.lat, a.lon, b.lat, b.lon].map(x => x.toFixed(5)).join(",");
+  if (walkCache.has(key)) return walkCache.get(key);
+  let res;
+  try {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 10000);
+    const r = await fetch(`https://routing.openstreetmap.de/routed-foot/route/v1/foot/${a.lon},${a.lat};${b.lon},${b.lat}?overview=false`, { signal: ctl.signal });
+    clearTimeout(t);
+    const j = await r.json();
+    if (j.code === "NoRoute") res = { ok: false };
+    else if (j.code !== "Ok" || !j.routes || !j.routes.length) res = { error: j.code || r.status };
+    else res = { ok: true, km: j.routes[0].distance / 1000 };
+  } catch (e) { res = { error: e.name || String(e) }; }
+  if (res.error) console.warn("Travel Plan walk path: not checked", a.name, "→", b.name, res.error);
+  else walkCache.set(key, res);
+  return res;
+}
+function suggestLeg(a, b, w) {
+  const d = km(a, b), est = estimateCityLeg(a, b, state.cityCC);
+  const pt = est.options.filter(o => o.kind !== "walk").sort((x, y) => x.min - y.min)[0];
+  const car = { kind: "car", label: "Taxi or car", min: 4 + d * 1.4 / 22 * 60, usd: 0 };
+  const wk = w && w.ok ? w.km : null;
+  const price = (o) => o.usd ? ` · ${fmtPrice(o.usd, est.cur).split("\n")[0]}` : "";
+  const line = (o) => `${{ walk: "🚶", metro: "🚇", bus: "🚌", car: "🚕" }[o.kind]} ${o.label} · ${fmtTime(o.min)}${price(o)}`;
+  const walkOpt = (k) => ({ kind: "walk", label: "Walk", min: walkMin(k), usd: 0 });
+  const ride = pt || car; // too short for metro / bus: a taxi
+  const rideAlt = pt ? `Or ${line(car)}.` : "";
+  let pick, why, alt = "";
+  if (wk !== null && wk <= 1) {
+    pick = walkOpt(wk);
+    why = d < 0.5 ? `Under 500 m, and there is a walking path: ${distTxt(wk)}.` : `A short walk on a real path: ${distTxt(wk)}.`;
+    if (wk > d * 1.8 + 0.2) why += " The path goes around something, but it is still short.";
+  } else if (wk !== null && d <= 1) {
+    pick = ride; alt = rideAlt;
+    why = wk > d * 1.8 + 0.2
+      ? `Only ${distTxt(d)} in a straight line, but the walking path is ${distTxt(wk)}: a river, rail line or block is in the way.`
+      : `The walking path is ${distTxt(wk)}, more than 1 km.`;
+  } else if (w && w.ok === false) {
+    pick = ride; alt = rideAlt;
+    why = "No walking path found between these places.";
+  } else if (d > 1) {
+    pick = ride; why = `More than 1 km (${distTxt(d)} in a straight line).`;
+    alt = [rideAlt, wk !== null && wk <= 2.5 ? `Walking is ${distTxt(wk)}, ${fmtTime(walkMin(wk))}.` : ""].filter(Boolean).join(" ");
+  } else {
+    pick = walkOpt(d * 1.3);
+    why = `${d < 0.5 ? "Under 500 m" : "About " + distTxt(d)}. The walking path was not checked (map service did not answer).`;
+  }
+  const gmode = pick.kind === "walk" ? "walking" : pick.kind === "car" ? "driving" : "transit";
+  return { a, b, d, pick, text: line(pick), why, alt, gmode, dk: pick.kind === "walk" && wk !== null ? wk : d };
+}
+// A simple line drawing, like a metro map: stops at even spaces (3 a row, the next row runs back),
+// each leg in the colour of the way to go, with its icon and distance. Close places never sit on top of each other.
+function sugSvg(legs) {
+  const pts = [legs[0].a, ...legs.map(l => l.b)];
+  const W = 330, COLS = [52, 165, 278], ROW = 108, rows = Math.ceil(pts.length / 3), H = rows * ROW + 6;
+  const P = (i) => { const r = Math.floor(i / 3), c = i % 3; return [r % 2 ? COLS[2 - c] : COLS[c], 34 + r * ROW]; };
+  const COL = { walk: "var(--accent)", metro: "#2f6fdf", bus: "#2f6fdf", car: "#e08a1e" };
+  const EMO = { walk: "🚶", metro: "🚇", bus: "🚌", car: "🚕" };
+  // Up to 2 lines of about 14 letters under each stop.
+  const wrap = (s) => {
+    const out = [""];
+    for (const w of s.split(/\s+/)) {
+      const cur = out[out.length - 1];
+      if (!cur || (cur + " " + w).length <= 14) out[out.length - 1] = cur ? cur + " " + w : w;
+      else if (out.length < 2) out.push(w); else { out[1] += "…"; break; }
+    }
+    return out.map(t => t.length > 15 ? t.slice(0, 14) + "…" : t);
+  };
+  let g = "";
+  legs.forEach((l, i) => {
+    const [ax, ay] = P(i), [bx, by] = P(i + 1);
+    g += `<line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="${COL[l.pick.kind]}" stroke-width="4" stroke-linecap="round"${l.pick.kind === "walk" ? ' stroke-dasharray="1 7"' : ""}/>`;
+  });
+  legs.forEach((l, i) => {
+    const [ax, ay] = P(i), [bx, by] = P(i + 1), mx = (ax + bx) / 2, my = (ay + by) / 2, side = ax === bx;
+    g += `<circle cx="${mx}" cy="${my}" r="12" fill="var(--card)" stroke="${COL[l.pick.kind]}" stroke-width="1.5"/><text x="${mx}" y="${my + 4.5}" text-anchor="middle" style="stroke:none;font-size:13px">${EMO[l.pick.kind]}</text>`;
+    g += side ? `<text x="${mx > W / 2 ? mx - 18 : mx + 18}" y="${my + 4}" text-anchor="${mx > W / 2 ? "end" : "start"}" style="fill:var(--muted)">${distTxt(l.dk)}</text>`
+      : `<text x="${mx}" y="${my - 17}" text-anchor="middle" style="fill:var(--muted)">${distTxt(l.dk)}</text>`;
+  });
+  let n = 0;
+  pts.forEach((p, i) => {
+    const [x, y] = P(i);
+    g += `<circle cx="${x}" cy="${y}" r="11" fill="${p.here ? "#2f6fdf" : "var(--accent)"}"/>`;
+    g += `<text class="num" x="${x}" y="${y + 4}" text-anchor="middle">${p.here ? "●" : ++n}</text>`;
+    wrap(p.name).forEach((t, k) => { g += `<text x="${x}" y="${y + 27 + k * 13}" text-anchor="middle">${escH(t)}</text>`; });
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Drawing of the route">${g}</svg>`;
+}
+let sugRun = 0;
+async function runSuggest() {
+  const run = ++sugRun, msg = (t) => { if (run === sugRun) $("sugMsg").textContent = t; };
+  $("sugPic").innerHTML = ""; $("sugList").innerHTML = "";
+  if (list().some(p => typeof p.lat !== "number")) { msg("Finding map points…"); await buildCityLegs(); save(); render(); }
+  await loadRates();
+  let items = list().filter(p => typeof p.lat === "number"), note = "";
+  const missing = list().length - items.length;
+  if (missing) note += `${missing} place(s) are not on the map and are left out. `;
+  if (state.fromHere) {
+    msg("Finding your location…");
+    hereQ = null; fetchHere(); if (hereAsk) await hereAsk;
+    if (hereQ) { const [lat, lon] = hereQ.split(",").map(Number); items = [{ name: "My location", here: true, lat, lon }, ...items]; }
+    else note += "Could not get your location, so it starts at stop 1. ";
+  }
+  if (run !== sugRun) return;
+  if (items.length < 2) { msg(note + "Add at least 2 places on the map."); return; }
+  const legs = [];
+  for (let k = 0; k < items.length - 1; k++) {
+    msg(`Checking walking paths ${k + 1}/${items.length - 1}…`);
+    const a = items[k], b = items[k + 1];
+    const w = km(a, b) <= 2.5 ? await walkPath(a, b) : null; // farther: no one walks it, skip the check
+    if (run !== sugRun) return;
+    legs.push(suggestLeg(a, b, w));
+  }
+  console.log("Travel Plan suggest:", legs.map(l => `${l.a.name}→${l.b.name} ${l.d.toFixed(2)} km ${l.pick.kind}`).join(" | "));
+  $("sugPic").innerHTML = sugSvg(legs);
+  const ol = $("sugList");
+  legs.forEach((l, k) => {
+    const li = document.createElement("li");
+    const h = document.createElement("div"); h.className = "sh"; h.textContent = `${k + 1}. ${l.a.name} → ${l.b.name}`;
+    const b = document.createElement("div"); b.className = "sb"; b.textContent = l.text;
+    const r = document.createElement("div"); r.className = "sr"; r.textContent = l.why;
+    li.append(h, b, r);
+    if (l.alt) { const x = document.createElement("div"); x.className = "sa"; x.textContent = l.alt; li.append(x); }
+    const q = (p) => p.here ? `${p.lat.toFixed(6)},${p.lon.toFixed(6)}` : placeQ(p, state.city);
+    const a = document.createElement("a"); a.href = dirUrl([q(l.a), q(l.b)], l.gmode); a.target = "_blank"; a.rel = "noopener";
+    a.textContent = "Open this leg in Google Maps";
+    li.append(a); ol.append(li);
+  });
+  msg(note.trim());
+}
+$("suggestBtn").onclick = async () => {
+  if (list().length < 2) { setStatus("Add at least 2 places."); return; }
+  $("sugHere").checked = !!state.fromHere;
+  $("sugDlg").showModal();
+  try { await runSuggest(); }
+  catch (e) { console.warn("Travel Plan suggest failed", e); $("sugMsg").textContent = "Could not make a suggestion. Check the internet and try again."; }
+};
+$("sugHere").addEventListener("change", () => {
+  state.fromHere = $("sugHere").checked; state.lastLeg = null; save();
+  runSuggest().catch(e => { console.warn("Travel Plan suggest failed", e); $("sugMsg").textContent = "Could not make a suggestion. Check the internet and try again."; });
+});
+$("sugClose").onclick = () => { sugRun++; $("sugDlg").close(); };
 
 // Home
 $("setBtn").onclick = () => {
