@@ -455,7 +455,7 @@
 </dialog>
 
 <script>
-const APP_VERSION = "2.20.9";
+const APP_VERSION = "2.20.11";
 const KEY = "travelplan.v1";
 const FAV_KEY = "travelplan.favs.v1"; // own key, so "Clear list" never touches favorites
 const $ = (id) => document.getElementById(id);
@@ -1048,6 +1048,11 @@ function render() {
   const n = list().length;
   $("bestBtn").hidden = n < 3;
   if (!n) { ol.innerHTML = `<li class="empty">No places yet.</li>`; return; }
+  // Saved legs after a reload: rates are not in memory yet, so prices would show in USD. Load them once, then draw again.
+  if (!rates && !ratesTried && Object.keys(state.legs || {}).length) {
+    ratesTried = true;
+    loadRates().then(r => { console.log("Travel Plan rates after reload:", r ? "loaded" : "failed, prices stay in USD"); if (r && view() === "plan") render(); });
+  }
   list().forEach((p, i) => {
     const li = document.createElement("li");
     li.className = "place";
@@ -1071,7 +1076,7 @@ function render() {
     const rec = favs.places[favIndex(p)], isFav = !!(rec && rec.fav);
     const fav = btn(isFav ? "★" : "☆", isFav ? "Unmark as favorite" : "Mark as favorite", () => toggleFav(p));
     fav.className = isFav ? "fav on" : "fav"; ico(fav, '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>');
-    const del = ico(btn("✕", "Remove", () => { list().splice(i, 1); save(); render(); }), '<path d="M6 6l12 12M18 6L6 18"/>'); del.className = "del";
+    const del = ico(btn("✕", "Remove", () => { list().splice(i, 1); relegs(); }), '<path d="M6 6l12 12M18 6L6 18"/>'); del.className = "del";
     c.append(fav, up, dn, del);
     li.append(num, body, c);
     ol.appendChild(li);
@@ -1176,6 +1181,13 @@ function btn(txt, label, fn) {
 function move(i, d) {
   const j = i + d; if (j < 0 || j >= list().length) return;
   [list()[i], list()[j]] = [list()[j], list()[i]];
+  relegs();
+}
+// After a move or remove, stop pairs change: build the legs again so no leg card is missing.
+async function relegs() {
+  save(); render(); setStatus("");
+  try { await buildCityLegs(); setStatus(""); }
+  catch (e) { console.warn("Travel Plan relegs: legs not rebuilt", e); setStatus("Could not update the legs. Tap Descriptions to try again."); }
   save(); render();
 }
 
@@ -1313,6 +1325,7 @@ const CUR_OF = {
 Object.assign(CUR_OF, { TW: "TWD", VN: "VND", KH: "USD", LA: "LAK", NP: "NPR", LK: "LKR", EG: "EGP",
   MA: "MAD", PE: "PEN", BO: "BOB", CO: "COP", AE: "AED", RS: "RSD", AR: "ARS", CL: "CLP" });
 let rates = null; // USD -> other currencies, from open.er-api.com (free, no key)
+let ratesTried = false; // render() asks for rates at most once per page load
 async function loadRates() {
   if (rates) return rates;
   try {
