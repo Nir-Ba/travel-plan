@@ -277,8 +277,32 @@
   .dlghead h2 { margin: 0; }
   button.iconbtn { background: var(--line); color: var(--muted); padding: 0; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; flex: none; }
   button.iconbtn svg.ico { width: 18px; height: 18px; }
-  .evtypes label { display: flex; align-items: center; gap: 8px; font-size: 15px; }
-  .evtypes input { width: 20px; height: 20px; accent-color: var(--accent); }
+  .evchips { flex-wrap: wrap; overflow: visible; margin-bottom: 0; }
+  .evchips .chip { padding: 6px 12px; }
+  #evOut { max-height: 52vh; overflow-y: auto; margin: 0 -4px; padding: 0 4px; }
+  #evOut #evList { max-height: none; overflow: visible; }
+  .evday { position: sticky; top: 0; background: var(--card); font-size: 13px; font-weight: 700; color: var(--muted); padding: 10px 0 6px; z-index: 1; }
+  .evcard { display: flex; gap: 10px; width: 100%; text-align: left; align-items: center; background: var(--bg); color: var(--ink); border: 0; border-radius: 12px; padding: 8px; margin-bottom: 8px; font: inherit; }
+  .evcard img, .evcard .evph { width: 64px; height: 64px; flex: none; border-radius: 9px; object-fit: cover; background: var(--line); display: grid; place-items: center; font-size: 26px; }
+  .evcard .evtx { flex: 1; min-width: 0; }
+  .evcard b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 15px; line-height: 1.25; }
+  .evcard small { display: block; font-size: 13px; color: var(--muted); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .evmore ul { list-style: none; padding: 0; margin: 0; }
+  .evmore li { padding: 8px 0; border-top: 1px solid var(--line); font-size: 15px; }
+  .evmore a { color: var(--accent); text-decoration: none; }
+  #evDet img { width: calc(100% + 40px); margin: 10px -20px 12px; max-height: 200px; object-fit: cover; display: block; }
+  #evDet h2 { margin: 6px 0 8px; }
+  .evdl { font-size: 15px; margin-bottom: 14px; display: grid; gap: 6px; }
+  .evdl div { display: flex; gap: 8px; }
+  .evdl span:first-child { flex: none; width: 22px; text-align: center; }
+  .evbtn { width: 100%; box-sizing: border-box; text-decoration: none; background: transparent; border: 1px solid var(--line); color: var(--ink); }
+  a.evbtn { display: flex; align-items: center; justify-content: center; gap: 8px; }
+  a.evbtn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); padding: 12px; border-radius: 12px; font-weight: 600; }
+  .evbtn.on { color: #e0a400; }
+  .evhead { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 12px; }
+  .setrow.evkeyrow { padding: 6px 10px 8px 14px; border-top: 0; }
+  .evkey { flex: 1; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); min-width: 0; }
+  .evkey input { font-size: 15px; width: 100%; box-sizing: border-box; }
   input.pdname { font-size: 20px; font-weight: 700; border-color: transparent; background: transparent; padding: 6px 8px; margin: -6px 0 10px -8px; }
   input.pdname:focus { border-color: var(--accent); background: var(--card); outline: none; }
   #placeDlg a.btnlink { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 11px; border-radius: 12px;
@@ -321,7 +345,7 @@
 <section id="homeView">
   <div class="hometop">
     <h1>Travel Plan <span id="ver" style="font-size:13px;font-weight:500;color:var(--muted);letter-spacing:0"></span></h1>
-    <button id="setBtn" aria-label="Import and backup" aria-expanded="false" title="Import and backup"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+    <button id="setBtn" aria-label="Settings" aria-expanded="false" title="Settings"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   </div>
   <div class="section setcard" id="setPanel" hidden>
     <div class="sethead">Import and backup</div>
@@ -346,6 +370,20 @@
       <button id="backupBtn" class="setbtn" title="Save all places as a CSV file. Import it with Import from Google Maps to restore."><span class="setico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></svg></span><span class="settxt"><b>Save backup</b><small>All places as a CSV file. Import it to restore.</small></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
     </div>
     <input type="file" id="impFile" accept=".csv,text/csv" hidden>
+    <div class="sethead evhead">Events</div>
+    <div class="setrow evkeyrow">
+      <label class="evkey"><span>Ticketmaster key</span><input id="tmKey" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Paste your Consumer Key"></label>
+      <button id="tmInfoBtn" class="iconbtn" aria-label="How to get a key" aria-expanded="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg></button>
+    </div>
+    <div class="info" id="tmInfo" hidden>
+      <b>How to get a free key</b>
+      <ol>
+        <li>Open <a href="https://developer-acct.ticketmaster.com/user/register" target="_blank" rel="noopener">developer.ticketmaster.com</a> and make a free account.</li>
+        <li>Open <b>My Apps</b>. Copy the <b>Consumer Key</b>.</li>
+        <li>Paste it in the box above. It stays on this phone only. It is not in the backup.</li>
+      </ol>
+      <div class="fine">Free limit: 5,000 searches a day. Family can use the same key.</div>
+    </div>
   </div>
   <div class="status" id="homeStatus"></div>
   <div class="searchbox" id="citySearchBox" hidden>
@@ -441,14 +479,28 @@
   <div class="stack">
     <div class="row"><label class="small" style="flex:1">From<input id="evFrom" type="date"></label>
       <label class="small" style="flex:1">To<input id="evTo" type="date"></label></div>
-    <div class="evtypes stack">
-      <label><input type="checkbox" id="evHol" checked> 🎉 Holidays</label>
-      <label><input type="checkbox" id="evSport" checked> 🏃 Sport (marathons, races, games)</label>
-      <label><input type="checkbox" id="evCity" checked> 🏛 City specials (free museums, markets)</label>
-    </div>
+    <div class="fine">What do you like? Tap to change.</div>
+    <div class="chips evchips" id="evLikes" role="group" aria-label="Your interests"></div>
     <button id="evGo" class="primary obtn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><span>Search</span></button>
     <div class="fine" id="evNote"></div>
-    <ul id="evList"></ul>
+    <div id="evOut">
+      <ul id="evList"></ul>
+      <div id="evCards"></div>
+      <div class="evmore" id="evMore" hidden><div class="evday">More ideas (opens Google)</div><ul id="evLinks"></ul></div>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="evDet">
+  <div class="dlghead"><span></span><button id="evDetClose" class="iconbtn" aria-label="Close"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <img id="evDetImg" alt="" hidden>
+  <h2 id="evDetName"></h2>
+  <div class="evdl" id="evDetInfo"></div>
+  <div class="stack">
+    <button id="evDetTip" class="obtn evbtn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg><span>Save as tip</span></button>
+    <button id="evDetPlace" class="obtn evbtn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span>Save venue as a place</span></button>
+    <a id="evDetTix" class="obtn evbtn primary" target="_blank" rel="noopener"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span>Tickets (Ticketmaster)</span></a>
+    <div class="fine" id="evDetNote"></div>
   </div>
 </dialog>
 
@@ -489,7 +541,7 @@
 </dialog>
 
 <script>
-const APP_VERSION = "2.22.0";
+const APP_VERSION = "2.23.0";
 const KEY = "travelplan.v1";
 const FAV_KEY = "travelplan.favs.v1"; // own key, so "Clear list" never touches favorites
 const $ = (id) => document.getElementById(id);
@@ -1846,25 +1898,82 @@ $("pdDel").onclick = () => {
 };
 $("newCat").value = "Other"; syncCatPick("newCat", "newCatPick");
 
-// ---- Events: public holidays from Nager.Date (free, no key) + Google search links for the rest ----
+// ---- Events ----
+// Holidays: Nager.Date (free, no key). Live events: Ticketmaster Discovery API, with the user's own free key,
+// kept only in this browser (the repo is public, so no key in the code). City specials: Google search links.
+const TM_KEY = "travelplan.tmkey.v1";       // Ticketmaster Consumer Key, never in the backup
+const EV_PREFS = "travelplan.evprefs.v1";   // { likes: [...] }
+const EV_CACHE = "travelplan.evcache.v1";   // { "city|from|to": { t, items } }
+const EV_TTL = 6 * 3600 * 1000;             // results are kept 6 hours
+const EV_LIKES = [
+  { k: "hol", emo: "🎉", label: "Holidays" },
+  { k: "music", emo: "🎵", label: "Music" },
+  { k: "sport", emo: "⚽", label: "Sport" },
+  { k: "arts", emo: "🎭", label: "Theatre and arts" },
+  { k: "family", emo: "🧸", label: "Family" },
+  { k: "other", emo: "✨", label: "Other shows" },
+  { k: "city", emo: "🏛", label: "City specials" },
+];
+const EV_EMO = Object.fromEntries(EV_LIKES.map(l => [l.k, l.emo]));
+const evSeg = (s) => s === "Music" ? "music" : s === "Sports" ? "sport" : s === "Arts & Theatre" ? "arts" : s === "Family" ? "family" : "other";
 const evIso = (d) => d.toISOString().slice(0, 10);
 const evNice = (iso) => new Date(iso + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+const evDayHead = (iso) => new Date(iso + "T12:00:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+const evHttps = (u) => typeof u === "string" && /^https:\/\//.test(u) ? u : "";
+const tmKey = () => (localStorage.getItem(TM_KEY) || "").trim();
+function evPrefs() {
+  try { const p = JSON.parse(localStorage.getItem(EV_PREFS)); if (p && Array.isArray(p.likes)) return p; } catch (e) { console.warn("Events: prefs unreadable, using default", e); }
+  return { likes: EV_LIKES.map(l => l.k) };
+}
+let evLikes = new Set(evPrefs().likes);
+let evItems = null; // last Ticketmaster result for the dialog: array, or null when there is none to show
+let evShown = null; // the event open in the detail sheet
+
+$("tmKey").value = tmKey();
+$("tmKey").addEventListener("change", () => {
+  const v = $("tmKey").value.trim();
+  if (v) localStorage.setItem(TM_KEY, v); else localStorage.removeItem(TM_KEY);
+  localStorage.removeItem(EV_CACHE); // a new key: fetch again
+  console.log("Events: Ticketmaster key", v ? "saved" : "removed");
+});
+$("tmInfoBtn").onclick = () => {
+  const open = $("tmInfo").hidden; $("tmInfo").hidden = !open; $("tmInfoBtn").setAttribute("aria-expanded", String(open));
+};
+
+function renderLikes() {
+  const box = $("evLikes"); box.replaceChildren();
+  EV_LIKES.forEach(l => {
+    const b = document.createElement("button"); b.type = "button";
+    const on = evLikes.has(l.k);
+    b.className = "chip" + (on ? " on" : ""); b.setAttribute("aria-pressed", String(on));
+    b.textContent = `${l.emo} ${l.label}`;
+    b.onclick = () => {
+      if (evLikes.has(l.k)) evLikes.delete(l.k); else evLikes.add(l.k);
+      store(EV_PREFS, { likes: [...evLikes] }); renderLikes();
+      if (evItems) renderEvents(); // filter what is already loaded, no new search
+    };
+    box.append(b);
+  });
+}
+
 $("evBtn").onclick = () => {
   $("evTitle").textContent = `Events in ${curCity}`;
   if (!$("evFrom").value) { const t = new Date(); $("evFrom").value = evIso(t); t.setDate(t.getDate() + 7); $("evTo").value = evIso(t); }
-  $("evList").replaceChildren(); $("evNote").textContent = "";
+  evItems = null; renderLikes();
+  $("evList").replaceChildren(); $("evCards").replaceChildren(); $("evLinks").replaceChildren(); $("evMore").hidden = true; $("evNote").textContent = "";
   $("evDlg").showModal();
 };
 $("evClose").onclick = () => $("evDlg").close();
-function evRow(icon, text, url, save) {
+
+// Holiday rows (the old list style, with a star to save it as a tip).
+function evRow(icon, text, save) {
   const li = document.createElement("li");
-  const t = document.createElement(url ? "a" : "span");
-  t.className = "t"; t.textContent = `${icon} ${text}`;
-  if (url) { t.href = url; t.target = "_blank"; t.rel = "noopener"; t.insertAdjacentHTML("beforeend", '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>'); }
+  const t = document.createElement("span"); t.className = "t"; t.textContent = `${icon} ${text}`;
   li.append(t);
   if (save) {
     const b = document.createElement("button"); b.title = "Save to this city as a tip"; b.setAttribute("aria-label", "Save " + save.name + " as a tip");
     b.innerHTML = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg>';
+    if (favs.places.some(p => same(p.city, curCity) && same(p.name, save.name))) b.classList.add("on");
     b.onclick = () => {
       if (favs.places.some(p => same(p.city, curCity) && same(p.name, save.name))) { b.classList.add("on"); return; }
       favs.places.push({ name: save.name, city: curCity, cat: "Tips", note: save.note, fav: true });
@@ -1874,55 +1983,228 @@ function evRow(icon, text, url, save) {
   }
   $("evList").append(li);
 }
+function evLink(icon, text, url) {
+  const li = document.createElement("li"); li.append(extLink(`${icon} ${text}`, url)); $("evLinks").append(li);
+}
+
+async function loadHolidays(from, to, gq) {
+  const cc = cityCC(curCity);
+  if (!cc) { console.log("Holidays: skipped, no country known for", curCity); evRow("🎉", "No country known for this city, so no holiday list."); return; }
+  try {
+    const years = [...new Set([from.slice(0, 4), to.slice(0, 4)])];
+    // 204 = the service has no data for this country (e.g. IL, TH, IN, AE). That is not an error.
+    const lists = await Promise.all(years.map(y => fetch(`https://date.nager.at/api/v3/PublicHolidays/${y}/${cc}`).then(r => {
+      if (r.status === 204) return null;
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    })));
+    if (lists.includes(null)) {
+      console.log("Holidays: no data for country", cc);
+      evLink("🎉", `Public holidays (no list for ${flag(cc)} ${cc})`, gq("public holidays"));
+      return;
+    }
+    const hol = lists.flat().filter(h => h.date >= from && h.date <= to);
+    if (!hol.length) evRow("🎉", "No public holidays on these dates.");
+    hol.forEach(h => {
+      const local = h.localName && h.localName !== h.name ? ` (${h.localName})` : "";
+      const part = h.global === false ? " · some regions only" : "";
+      const name = `${evNice(h.date)} · ${h.name}${local}`;
+      evRow("🎉", name + part, { name: "Holiday: " + name, note: "Public holiday. Shops and museums may close." + part });
+    });
+  } catch (e) {
+    console.log("Holidays fetch failed:", e);
+    evLink("🎉", "Public holidays (could not load the list)", gq("public holidays"));
+  }
+}
+
+// Geohash for Ticketmaster's geoPoint (its latlong parameter is deprecated).
+function geohash(lat, lon, len = 7) {
+  const B = "0123456789bcdefghjkmnpqrstuvwxyz"; let la = [-90, 90], lo = [-180, 180], h = "", bit = 0, ch = 0, even = true;
+  while (h.length < len) {
+    const r = even ? lo : la, v = even ? lon : lat, mid = (r[0] + r[1]) / 2;
+    if (v >= mid) { ch = ch * 2 + 1; r[0] = mid; } else { ch = ch * 2; r[1] = mid; }
+    even = !even;
+    if (++bit === 5) { h += B[ch]; bit = 0; ch = 0; }
+  }
+  return h;
+}
+function evImg(imgs, minW, maxW) {
+  const ok = (imgs || []).filter(i => evHttps(i.url) && i.width >= minW && i.width <= maxW);
+  ok.sort((a, b) => (b.ratio === "16_9") - (a.ratio === "16_9") || a.width - b.width);
+  return ok[0] ? ok[0].url : "";
+}
+// Keep only what the app shows. Everything from the API is data: text goes in with textContent, links only if https.
+function evSlim(e) {
+  const v = ((e._embedded || {}).venues || [])[0] || {};
+  const c = (e.classifications || [])[0] || {};
+  const p = (e.priceRanges || [])[0];
+  const loc = v.location || {};
+  const lat = parseFloat(loc.latitude), lon = parseFloat(loc.longitude);
+  const genre = c.genre && c.genre.name !== "Undefined" ? c.genre.name : "";
+  return {
+    id: e.id, name: e.name || "Event", url: evHttps(e.url),
+    date: (e.dates && e.dates.start && e.dates.start.localDate) || "",
+    time: (e.dates && e.dates.start && !e.dates.start.timeTBA && e.dates.start.localTime || "").slice(0, 5),
+    status: (e.dates && e.dates.status && e.dates.status.code) || "",
+    seg: evSeg(c.segment && c.segment.name), genre,
+    price: p && isFinite(p.min) ? { min: p.min, max: p.max, cur: p.currency || "" } : null,
+    venue: v.name || "", addr: [v.address && v.address.line1, v.city && v.city.name].filter(Boolean).join(", "),
+    lat: isFinite(lat) ? lat : null, lon: isFinite(lon) ? lon : null,
+    thumb: evImg(e.images, 100, 700), big: evImg(e.images, 500, 1300),
+    note: (e.pleaseNote || e.info || "").slice(0, 300),
+  };
+}
+function evCacheGet(k) {
+  try { const c = JSON.parse(localStorage.getItem(EV_CACHE)) || {}; const hit = c[k]; return hit && Date.now() - hit.t < EV_TTL ? hit.items : null; }
+  catch (e) { return null; }
+}
+function evCachePut(k, items) {
+  let c = {}; try { c = JSON.parse(localStorage.getItem(EV_CACHE)) || {}; } catch (e) {}
+  c[k] = { t: Date.now(), items };
+  const keys = Object.keys(c).sort((a, b) => c[b].t - c[a].t); keys.slice(12).forEach(x => delete c[x]); // keep the 12 newest
+  store(EV_CACHE, c);
+}
+async function loadTicketmaster(from, to) {
+  const ck = ckey(from + "|" + to, curCity);
+  const hit = evCacheGet(ck);
+  if (hit) { console.log("Events: from cache,", hit.length, "events"); return hit; }
+  const c = await getCityCenter(curCity);
+  if (!c) throw new Error("Could not find where this city is");
+  // A day more on each side (the API uses UTC), then keep only local dates in range.
+  const d0 = new Date(from + "T00:00:00Z"); d0.setUTCDate(d0.getUTCDate() - 1);
+  const d1 = new Date(to + "T23:59:59Z"); d1.setUTCDate(d1.getUTCDate() + 1);
+  const z = (d) => d.toISOString().slice(0, 19) + "Z";
+  const out = [], seen = new Set();
+  for (let page = 0; page < 3; page++) {
+    if (page) await new Promise(r => setTimeout(r, 600)); // free key: a few calls a second
+    const url = "https://app.ticketmaster.com/discovery/v2/events.json?" + new URLSearchParams({
+      apikey: tmKey(), geoPoint: geohash(c.lat, c.lon), radius: "30", unit: "km",
+      startDateTime: z(d0), endDateTime: z(d1), size: "100", sort: "date,asc", page: String(page) });
+    const r = await fetch(url);
+    if (r.status === 401) throw new Error("The Ticketmaster key is not valid. Check it in Settings");
+    if (r.status === 429) throw new Error("Too many searches. Try again later");
+    if (!r.ok) throw new Error("Ticketmaster HTTP " + r.status);
+    const j = await r.json();
+    for (const e of ((j._embedded || {}).events || [])) {
+      const s = evSlim(e);
+      if (!s.date || s.date < from || s.date > to) continue;
+      const k = (s.name + "|" + s.date + "|" + s.venue).toLowerCase(); // the API lists one show many times (ticket types)
+      if (seen.has(k)) continue; seen.add(k); out.push(s);
+    }
+    const pg = j.page || {};
+    if (!(pg.totalPages > page + 1)) break;
+    console.log("Events: page", page + 1, "of", pg.totalPages, "- getting the next one");
+  }
+  out.sort((a, b) => (a.date + (a.time || "99")).localeCompare(b.date + (b.time || "99")));
+  evCachePut(ck, out);
+  console.log("Events: Ticketmaster gave", out.length, "events for", curCity);
+  return out;
+}
+function evPrice(p) {
+  if (!p) return "";
+  const f = (n) => { try { return new Intl.NumberFormat("en-GB", { style: "currency", currency: p.cur, maximumFractionDigits: 0 }).format(n); } catch (e) { return Math.round(n) + " " + p.cur; } };
+  return p.max && p.max !== p.min ? `${f(p.min)}–${f(p.max)}` : `from ${f(p.min)}`;
+}
+const EV_STATUS = { cancelled: "Cancelled", postponed: "Postponed", rescheduled: "Rescheduled" };
+
+function renderEvents() {
+  const box = $("evCards"); box.replaceChildren();
+  if (!evItems) return;
+  const show = evItems.filter(e => evLikes.has(e.seg));
+  if (!show.length) {
+    const d = document.createElement("div"); d.className = "fine";
+    d.textContent = evItems.length ? `${evItems.length} events found, but none match what you like. Tap more interests.` : "Ticketmaster has no events here on these dates.";
+    box.append(d); return;
+  }
+  let day = "";
+  for (const e of show) {
+    if (e.date !== day) { day = e.date; const h = document.createElement("div"); h.className = "evday"; h.textContent = evDayHead(day); box.append(h); }
+    const b = document.createElement("button"); b.type = "button"; b.className = "evcard";
+    if (e.thumb) { const i = document.createElement("img"); i.src = e.thumb; i.alt = ""; i.loading = "lazy"; b.append(i); }
+    else { const i = document.createElement("span"); i.className = "evph"; i.textContent = EV_EMO[e.seg]; b.append(i); }
+    const tx = document.createElement("span"); tx.className = "evtx";
+    const n = document.createElement("b"); n.textContent = e.name;
+    const s1 = document.createElement("small"); s1.textContent = [EV_STATUS[e.status], e.time, e.venue].filter(Boolean).join(" · ");
+    const s2 = document.createElement("small"); s2.textContent = [EV_EMO[e.seg] + " " + (e.genre || EV_LIKES.find(l => l.k === e.seg).label), evPrice(e.price)].filter(Boolean).join(" · ");
+    tx.append(n, s1, s2); b.append(tx);
+    b.onclick = () => openEvent(e);
+    box.append(b);
+  }
+}
+
+function moreLinks(gq) {
+  const L = [];
+  if (evLikes.has("music")) L.push(["🎵", "Concerts and live music", "concerts live music"]);
+  if (evLikes.has("sport")) L.push(["🏃", "Marathons and races", "marathon OR race OR run"], ["⚽", "Sport games", "sport events matches"]);
+  if (evLikes.has("arts")) L.push(["🎭", "Theatre and exhibitions", "theatre OR exhibition"]);
+  if (evLikes.has("family")) L.push(["🧸", "Kids and family", "kids family activities"]);
+  if (evLikes.has("city")) L.push(["🏛", "Free museum days", "free museum day"], ["🥖", "Food and street markets", "food market OR street market"], ["🎪", "Festivals and city events", "festival events"]);
+  L.forEach(([i, t, q]) => evLink(i, t, gq(q)));
+}
+
 $("evGo").onclick = async () => {
   const from = $("evFrom").value, to = $("evTo").value;
   if (!from || !to || to < from) { $("evNote").textContent = "Pick a From date and a later To date."; return; }
-  $("evList").replaceChildren(); $("evNote").textContent = "";
+  if (!evLikes.size) { $("evNote").textContent = "Tap at least one thing you like."; return; }
+  evItems = null;
+  $("evList").replaceChildren(); $("evCards").replaceChildren(); $("evLinks").replaceChildren(); $("evMore").hidden = true;
   const when = `${evNice(from)} – ${evNice(to)} ${to.slice(0, 4)}`;
   const gq = (q) => "https://www.google.com/search?q=" + encodeURIComponent(`${curCity} ${q} ${when}`);
-  if ($("evHol").checked) {
-    const cc = cityCC(curCity);
-    if (!cc) { $("evNote").textContent = "No country known for this city yet, so no holiday list."; }
-    else {
-      $("evNote").textContent = "Loading holidays…";
-      try {
-        const years = [...new Set([from.slice(0, 4), to.slice(0, 4)])];
-        // 204 = the service has no data for this country (e.g. IL, TH, IN, AE). That is not an error.
-        const lists = await Promise.all(years.map(y => fetch(`https://date.nager.at/api/v3/PublicHolidays/${y}/${cc}`).then(r => {
-          if (r.status === 204) return null;
-          if (!r.ok) throw new Error("HTTP " + r.status);
-          return r.json();
-        })));
-        if (lists.includes(null)) {
-          console.log("Holidays: no data for country", cc);
-          $("evNote").textContent = `No holiday list for ${flag(cc)} ${cc}. Use the search link.`;
-          evRow("🎉", "Search: public holidays", gq("public holidays"));
-        }
-        const hol = lists.filter(Boolean).flat().filter(h => h.date >= from && h.date <= to);
-        if (!lists.includes(null)) $("evNote").textContent = hol.length ? "" : "No public holidays on these dates.";
-        hol.forEach(h => {
-          const local = h.localName && h.localName !== h.name ? ` (${h.localName})` : "";
-          const part = h.global === false ? " · some regions only" : "";
-          const name = `${evNice(h.date)} · ${h.name}${local}`;
-          evRow("🎉", name + part, null, { name: "Holiday: " + name, note: "Public holiday. Shops and museums may close." + part });
-        });
-      } catch (e) {
-        console.log("Holidays fetch failed:", e);
-        $("evNote").textContent = `Could not load holidays (${e.message || e}). Use the search link.`;
-        evRow("🎉", "Search: public holidays", gq("public holidays"));
-      }
-    }
-  }
-  if ($("evSport").checked) {
-    evRow("🏃", "Search: marathons and races", gq("marathon OR race OR run"));
-    evRow("⚽", "Search: sport games", gq("sport events matches"));
-  }
-  if ($("evCity").checked) {
-    evRow("🏛", "Search: free museum days", gq("free museum day"));
-    evRow("🥖", "Search: food and street markets", gq("food market OR street market"));
-    evRow("🎭", "Search: festivals and city events", gq("festival events"));
-  }
-  if (!$("evList").children.length && !$("evNote").textContent) $("evNote").textContent = "Tick at least one type.";
+  const wantTm = ["music", "sport", "arts", "family", "other"].some(k => evLikes.has(k));
+  $("evNote").textContent = "Loading…";
+  const jobs = [];
+  if (evLikes.has("hol")) jobs.push(loadHolidays(from, to, gq)); else console.log("Holidays: skipped, not in interests");
+  let note = "";
+  if (!wantTm) console.log("Events: Ticketmaster skipped, no event interests on");
+  else if (!tmKey()) { console.log("Events: Ticketmaster skipped, no key"); note = "To see events here, add a free Ticketmaster key in Settings (⚙︎ on the home page)."; }
+  else jobs.push(loadTicketmaster(from, to).then(x => { evItems = x; }).catch(e => { console.log("Events: Ticketmaster failed:", e); note = (e.message || String(e)) + "."; }));
+  await Promise.all(jobs);
+  renderEvents();
+  moreLinks(gq);
+  $("evMore").hidden = !$("evLinks").children.length;
+  $("evNote").textContent = note;
+};
+
+// Detail sheet
+function openEvent(e) {
+  evShown = e;
+  const img = $("evDetImg");
+  if (e.big || e.thumb) { img.src = e.big || e.thumb; img.hidden = false; } else { img.removeAttribute("src"); img.hidden = true; }
+  $("evDetName").textContent = e.name;
+  const info = $("evDetInfo"); info.replaceChildren();
+  const line = (icon, txt) => { if (!txt) return; const d = document.createElement("div"); const a = document.createElement("span"); a.textContent = icon; const b = document.createElement("span"); b.textContent = txt; d.append(a, b); info.append(d); };
+  line("⚠️", EV_STATUS[e.status]);
+  line("📅", evDayHead(e.date) + (e.time ? " · " + e.time : ""));
+  line("📍", [e.venue, e.addr].filter(Boolean).join(" · "));
+  line(EV_EMO[e.seg], e.genre);
+  line("💶", evPrice(e.price));
+  line("ℹ️", e.note);
+  const tipName = `${evNice(e.date)} · ${e.name}`;
+  $("evDetTip").classList.toggle("on", favs.places.some(p => same(p.city, curCity) && same(p.name, tipName)));
+  $("evDetPlace").hidden = !e.venue || e.lat === null;
+  $("evDetPlace").classList.toggle("on", !!e.venue && favs.places.some(p => same(p.city, curCity) && same(p.name, e.venue)));
+  $("evDetTix").hidden = !e.url; if (e.url) $("evDetTix").href = e.url;
+  $("evDetNote").textContent = "";
+  $("evDet").showModal();
+}
+$("evDetClose").onclick = () => $("evDet").close();
+$("evDetTip").onclick = () => {
+  const e = evShown; if (!e) return;
+  const name = `${evNice(e.date)} · ${e.name}`;
+  if (favs.places.some(p => same(p.city, curCity) && same(p.name, name))) { $("evDetNote").textContent = "Already saved as a tip."; return; }
+  const note = [e.time && `${e.time}`, e.venue && `at ${e.venue}`].filter(Boolean).join(" ") + (e.url ? `. Tickets: ${e.url}` : "");
+  favs.places.push({ name, city: curCity, cat: "Tips", note: note.replace(/^\. /, ""), fav: true });
+  cityRec(curCity); saveFavs(); renderCity();
+  $("evDetTip").classList.add("on"); $("evDetNote").textContent = "Saved as a tip in " + curCity + ".";
+};
+$("evDetPlace").onclick = () => {
+  const e = evShown; if (!e || !e.venue) return;
+  if (favs.places.some(p => same(p.city, curCity) && same(p.name, e.venue))) { $("evDetNote").textContent = "This venue is already in your places."; return; }
+  const f = { name: e.venue, city: curCity, cat: "Sight", note: `${evNice(e.date)}${e.time ? " " + e.time : ""}: ${e.name}`, fav: true };
+  if (e.lat !== null) Object.assign(f, { lat: e.lat, lon: e.lon });
+  if (e.addr) f.addr = e.addr;
+  favs.places.push(f); cityRec(curCity); saveFavs(); renderCity();
+  $("evDetPlace").classList.add("on"); $("evDetNote").textContent = "Saved. You can add it to a route like any place.";
 };
 $("cityBack").onclick = () => go("home");
 $("cityDel").onclick = () => {
