@@ -578,7 +578,7 @@
 </dialog>
 
 <script>
-const APP_VERSION = "2.27.0";
+const APP_VERSION = "2.27.1";
 const KEY = "travelplan.v1";
 const FAV_KEY = "travelplan.favs.v1"; // own key, so "Clear list" never touches favorites
 const $ = (id) => document.getElementById(id);
@@ -2058,28 +2058,21 @@ function renderNear() {
   });
   console.log("near:", { shown: shown.length, within: all.length, cat: nearCat, noPoint: noPt });
 }
-// ---- Discover: places near you that you have not saved, from OpenStreetMap (Overpass, free, no key) ----
-// Public servers, tried in this order. Some are often busy or broken; the last is slow but steady.
-const OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter",
-  "https://overpass.kumi.systems/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter"];
+// ---- Discover: places near you that you have not saved, from OpenStreetMap (Nominatim, free, no key) ----
+// Nominatim, not Overpass: the public Overpass servers were often down or overloaded (Dec 2026).
+// One search per kind of place, inside a box around you. Nominatim allows 1 request per second (nomWait).
+const DISC_Q = ["restaurant", "cafe", "bar", "museum", "park", "attraction", "bakery"];
+const DISC_KEYS = ["amenity", "tourism", "leisure", "historic", "shop"];
 let disc = null, discAsk = null, discErr = "", discCat = "All", discSeq = 0; // disc: { key, at, r, items }
-function discQuery(lat, lon, r) {
-  const a = `(around:${r},${lat.toFixed(5)},${lon.toFixed(5)})["name"]`;
-  return `[out:json][timeout:20];(nwr${a}["amenity"~"^(restaurant|fast_food|cafe|ice_cream|bar|pub|biergarten)$"];`
-    + `nwr${a}["tourism"~"^(museum|gallery|attraction|viewpoint|zoo)$"];nwr${a}["leisure"~"^(park|garden)$"];`
-    + `nwr${a}["historic"~"^(monument|castle|ruins|archaeological_site|city_gate|fort)$"];`
-    + `nwr${a}["shop"~"^(mall|department_store|books|bakery|chocolate|deli|wine|gift)$"];);out center tags 300;`;
-}
-// One found place: name, category, a few facts. Tags differ a lot, so every field is optional.
-function discItem(el) {
-  const t = el.tags || {}, lat = el.lat ?? el.center?.lat, lon = el.lon ?? el.center?.lon;
-  if (!t.name || typeof lat !== "number") return null;
-  const key = t.amenity ? "amenity" : t.tourism ? "tourism" : t.leisure ? "leisure" : t.historic ? "historic" : "shop";
-  const cat = t.shop === "bakery" ? "Café" : osmCat(key, t[key]);
-  // Cuisine for food; the kind for sights and shops ("viewpoint", "books"). "cafe" under Café says nothing.
-  const kind = (t.cuisine || (["tourism", "historic", "shop"].includes(key) && !same(t[key], cat) ? t[key] : "") || "").split(";")[0].replace(/_/g, " ");
-  const street = [t["addr:street"], t["addr:housenumber"]].filter(Boolean).join(" ");
-  return { id: el.type + el.id, name: t.name, cat, kind, lat, lon, addr: street, town: t["addr:city"] || "", hours: t.opening_hours || "", web: t.website || t["contact:website"] || "" };
+// One found place: name, category, a few facts. Every field is optional.
+function discItem(n) {
+  const t = n.extratags || {}, a = n.address || {}, lat = parseFloat(n.lat), lon = parseFloat(n.lon);
+  if (!n.name || !isFinite(lat) || !DISC_KEYS.includes(n.category)) return null;
+  const cat = n.type === "bakery" ? "Café" : osmCat(n.category, n.type);
+  // Cuisine for food; the kind for sights ("viewpoint"). "cafe" under Café says nothing.
+  const kind = (t.cuisine || (["tourism", "historic"].includes(n.category) && !same(n.type, cat) && !["attraction", "yes"].includes(n.type) ? n.type : "") || "").split(";")[0].replace(/_/g, " ");
+  return { id: n.osm_type + n.osm_id, name: n.name, cat, kind, lat, lon, addr: [a.road, a.house_number].filter(Boolean).join(" "),
+    town: a.city || a.town || a.village || "", hours: t.opening_hours || "" };
 }
 // "Open now" from opening_hours. Handles the common forms (Mo-Fr 09:00-18:00; Sa 10:00-14:00; Su off; 24/7).
 // Anything else (holidays, months, weeks) gives null: unknown, so nothing is shown.
@@ -2115,36 +2108,43 @@ function openNow(h, now = new Date()) {
   if (plan[yest].some(s => s[1] <= s[0] && mins < s[1])) return true; // still open from last night
   return false;
 }
-const isSaved = (x) => favs.places.some(p => same(p.name, x.name) && (typeof p.lat !== "number" || km(p, x) < 0.3));
-async function overpass(q) {
-  let last;
-  for (const url of OVERPASS) {
-    try {
-      const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), url === OVERPASS[OVERPASS.length - 1] ? 40000 : 15000); // a busy server must not hang the page
-      const r = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: ctl.signal })
-        .finally(() => clearTimeout(timer));
-      if (r.ok) { const j = await r.json(); console.log("discover: answered by", url); return j; } // a broken server sends an HTML page: json() throws
-      last = new Error("HTTP " + r.status); console.warn("discover: server failed", url, r.status);
-    } catch (e) { last = e; console.warn("discover: server failed", url, e); }
-  }
-  throw last || new Error("no server");
+// Saved already: the same name nearby, or a saved place of the same kind within 50 m ("Louvre Museum" = "Musée du Louvre").
+const isSaved = (x) => favs.places.some(p => typeof p.lat !== "number" ? same(p.name, x.name)
+  : km(p, x) < (same(p.name, x.name) ? 0.3 : catOf(p) === x.cat ? 0.05 : 0));
+async function nomSearch(q, lat, lon, r) {
+  const dLat = r / 111320, dLon = r / (111320 * Math.cos(lat * Math.PI / 180));
+  const vb = [lon - dLon, lat + dLat, lon + dLon, lat - dLat].map(v => v.toFixed(5)).join(",");
+  await nomWait();
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 15000); // a slow answer must not hang the page
+  try {
+    const res = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=40&bounded=1&extratags=1&addressdetails=1&accept-language=en&viewbox=${vb}&q=${encodeURIComponent(q)}`, { signal: ctl.signal });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    return await res.json();
+  } finally { clearTimeout(timer); }
 }
 async function findDisc(force) {
   if (!nearPos || discAsk) { console.log("discover: skipped", nearPos ? "search running" : "no position yet"); return; }
   const key = nearPos.lat.toFixed(3) + "," + nearPos.lon.toFixed(3); // about 100 m
   if (!force && disc && disc.key === key && Date.now() - disc.at < 10 * 60000) { console.log("discover: cached result used", key); return; }
-  const seq = ++discSeq; discErr = "";
+  const seq = ++discSeq, { lat, lon } = nearPos; discErr = "";
   discAsk = (async () => {
-    let r, items = [];
-    for (r of [500, 1500, 3000]) { // small first: a city centre has plenty, and the servers answer faster
-      const j = await overpass(discQuery(nearPos.lat, nearPos.lon, r));
-      const seen = new Set();
-      items = (j.elements || []).map(discItem).filter(x => x && !seen.has(x.name.toLowerCase() + x.cat) && seen.add(x.name.toLowerCase() + x.cat));
-      console.log("discover: radius", r, "found", items.length);
+    for (const r of [700, 2000]) { // a box about 700 m each way first; wider when that finds fewer than 15
+      const items = [], seen = new Set(); let fails = 0;
+      for (const q of DISC_Q) {
+        try {
+          for (const n of await nomSearch(q, lat, lon, r)) {
+            const x = discItem(n);
+            if (x && !seen.has(x.id)) { seen.add(x.id); items.push(x); }
+          }
+        } catch (e) { fails++; console.warn("discover: search failed", q, e); }
+        if (seq !== discSeq) { console.log("discover: older search dropped"); return; }
+        if (items.length) { disc = { key, at: Date.now(), r, items: items.slice() }; if (view() === "near" && nearTab === "disc") renderNear(); } // fill in as answers come
+      }
+      console.log("discover: box", r, "m, found", items.length, "failed searches", fails);
+      if (fails === DISC_Q.length) throw new Error("every search failed");
+      disc = { key, at: Date.now(), r, items };
       if (items.length >= 15) break;
     }
-    if (seq === discSeq) disc = { key, at: Date.now(), r, items };
-    else console.log("discover: older search dropped");
   })().catch(e => { console.warn("discover failed", e); discErr = "Could not reach OpenStreetMap. Check the internet and tap Update."; })
     .finally(() => { discAsk = null; if (view() === "near" && nearTab === "disc") renderNear(); });
   renderNear();
