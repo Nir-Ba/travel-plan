@@ -236,6 +236,12 @@
   #favPlaces:has(> li.empty:only-child), #nearList:has(> li.empty:only-child) { background: transparent; border: 0; }
   #nearList:empty { display: none; }
   .prow .ndist { flex: none; text-align: right; font-size: 14px; font-weight: 600; color: var(--accent); line-height: 1.25; }
+  .neartabs { margin-bottom: 10px; }
+  button.addp { flex: 0 0 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--accent); display: grid; place-items: center; }
+  button.addp svg.ico { width: 22px; height: 22px; }
+  button.addp.done { color: var(--muted); }
+  .psub .open { color: var(--accent); font-weight: 600; }
+  .psub .shut { color: #c0392b; font-weight: 600; }
   .prow .ndist small { display: block; font-size: 12px; font-weight: 500; color: var(--muted); }
   li.fplace { display: flex; align-items: center; gap: 10px; padding: 10px 8px 10px 12px; border-top: 1px solid var(--line); }
   li.fplace:first-child { border-top: 0; }
@@ -245,7 +251,7 @@
   li.fplace input[type=checkbox]:checked::after { content: ""; width: 5px; height: 10px; border: solid var(--accent-ink); border-width: 0 2px 2px 0; transform: translateY(-1px) rotate(45deg); }
   .prow .pico { flex: 0 0 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; font-size: 18px; background: var(--line); }
   /* A place row: tap it to open the place panel */
-  button.prow { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; background: transparent; padding: 2px 0; text-align: left; border-radius: 0; }
+  button.prow, a.prow { color: inherit; text-decoration: none; flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; background: transparent; padding: 2px 0; text-align: left; border-radius: 0; }
   .prow .ptxt { flex: 1; min-width: 0; }
   .prow .pname { display: block; font-size: 17px; font-weight: 600; word-wrap: break-word; }
   .prow .psub { display: block; font-size: 14px; font-weight: 400; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -416,6 +422,10 @@
     <div class="topacts"><button id="nearRefresh" class="pillbtn" title="Find my location again"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg><span>Update</span></button></div>
   </div>
   <h1>Near me</h1>
+  <div class="seg neartabs" id="nearTabs" role="tablist">
+    <button data-t="saved" role="tab" class="on" aria-selected="true">Saved</button>
+    <button data-t="disc" role="tab" aria-selected="false">Discover</button>
+  </div>
   <div class="status" id="nearStatus"></div>
   <div class="chips" id="nearChips" role="group" aria-label="Filter by category"></div>
   <ul id="nearList"></ul>
@@ -568,7 +578,7 @@
 </dialog>
 
 <script>
-const APP_VERSION = "2.26.1";
+const APP_VERSION = "2.27.0";
 const KEY = "travelplan.v1";
 const FAV_KEY = "travelplan.favs.v1"; // own key, so "Clear list" never touches favorites
 const $ = (id) => document.getElementById(id);
@@ -1976,7 +1986,7 @@ $("newCat").value = "Other"; syncCatPick("newCat", "newCatPick");
 // ---- Near me: your saved places, the nearest first ----
 const NEAR_ROWS = 40;   // the nearest 40 places; more are not useful on a walk
 const NEAR_FAR = 50;    // km: past this, none of your places is "near"
-let nearPos = null, nearAt = 0, nearAsk = null, nearErr = "", nearCat = "All", nearOpen = null, fromNear = false;
+let nearPos = null, nearAt = 0, nearAsk = null, nearErr = "", nearCat = "All", nearOpen = null, fromNear = false, nearTab = "saved";
 const nearDist = (k) => k < 1 ? `${Math.max(10, Math.round(k * 100) * 10)} m` : k < 10 ? `${k.toFixed(1)} km` : `${Math.round(k).toLocaleString()} km`;
 const nearWalk = (k) => { const m = Math.max(1, Math.round(k * 1000 / 80)); return m < 60 ? `${m} min walk` : ""; }; // about 80 m a minute
 function findMe(force) {
@@ -1994,9 +2004,11 @@ function findMe(force) {
           + (homeApp ? " If it still says this: Settings › General › Transfer or Reset iPhone › Reset › Reset Location & Privacy. Then open this app and tap Allow." : "");
       console.log("near: denied message", { homeApp }); res(); },
     { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 }))
-    .finally(() => { nearAsk = null; $("nearRefresh").disabled = false; if (view() === "near") renderNear(); });
+    .finally(() => { nearAsk = null; $("nearRefresh").disabled = false; if (view() === "near") { renderNear(); if (nearTab === "disc") findDisc(false); } });
 }
 function renderNear() {
+  document.querySelectorAll("#nearTabs button").forEach(b => { const on = b.dataset.t === nearTab; b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on)); });
+  if (nearTab === "disc") return renderDisc();
   const ul = $("nearList"), chips = $("nearChips"); ul.innerHTML = ""; chips.innerHTML = "";
   const withPt = favs.places.filter(p => typeof p.lat === "number" && typeof p.lon === "number" && !isTip(p));
   const noPt = favs.places.filter(p => !isTip(p)).length - withPt.length;
@@ -2046,9 +2058,181 @@ function renderNear() {
   });
   console.log("near:", { shown: shown.length, within: all.length, cat: nearCat, noPoint: noPt });
 }
+// ---- Discover: places near you that you have not saved, from OpenStreetMap (Overpass, free, no key) ----
+// Public servers, tried in this order. Some are often busy or broken; the last is slow but steady.
+const OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter",
+  "https://overpass.kumi.systems/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter"];
+let disc = null, discAsk = null, discErr = "", discCat = "All", discSeq = 0; // disc: { key, at, r, items }
+function discQuery(lat, lon, r) {
+  const a = `(around:${r},${lat.toFixed(5)},${lon.toFixed(5)})["name"]`;
+  return `[out:json][timeout:20];(nwr${a}["amenity"~"^(restaurant|fast_food|cafe|ice_cream|bar|pub|biergarten)$"];`
+    + `nwr${a}["tourism"~"^(museum|gallery|attraction|viewpoint|zoo)$"];nwr${a}["leisure"~"^(park|garden)$"];`
+    + `nwr${a}["historic"~"^(monument|castle|ruins|archaeological_site|city_gate|fort)$"];`
+    + `nwr${a}["shop"~"^(mall|department_store|books|bakery|chocolate|deli|wine|gift)$"];);out center tags 300;`;
+}
+// One found place: name, category, a few facts. Tags differ a lot, so every field is optional.
+function discItem(el) {
+  const t = el.tags || {}, lat = el.lat ?? el.center?.lat, lon = el.lon ?? el.center?.lon;
+  if (!t.name || typeof lat !== "number") return null;
+  const key = t.amenity ? "amenity" : t.tourism ? "tourism" : t.leisure ? "leisure" : t.historic ? "historic" : "shop";
+  const cat = t.shop === "bakery" ? "Café" : osmCat(key, t[key]);
+  // Cuisine for food; the kind for sights and shops ("viewpoint", "books"). "cafe" under Café says nothing.
+  const kind = (t.cuisine || (["tourism", "historic", "shop"].includes(key) && !same(t[key], cat) ? t[key] : "") || "").split(";")[0].replace(/_/g, " ");
+  const street = [t["addr:street"], t["addr:housenumber"]].filter(Boolean).join(" ");
+  return { id: el.type + el.id, name: t.name, cat, kind, lat, lon, addr: street, town: t["addr:city"] || "", hours: t.opening_hours || "", web: t.website || t["contact:website"] || "" };
+}
+// "Open now" from opening_hours. Handles the common forms (Mo-Fr 09:00-18:00; Sa 10:00-14:00; Su off; 24/7).
+// Anything else (holidays, months, weeks) gives null: unknown, so nothing is shown.
+function openNow(h, now = new Date()) {
+  if (!h) return null;
+  h = h.trim(); if (h === "24/7") return true;
+  const D = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"], today = (now.getDay() + 6) % 7, mins = now.getHours() * 60 + now.getMinutes();
+  const plan = Array.from({ length: 7 }, () => []); // per day: list of [from, to] in minutes; a day no rule names is closed
+  for (let rule of h.split(";")) {
+    rule = rule.trim(); if (!rule) continue;
+    const m = rule.match(/^((?:(?:Mo|Tu|We|Th|Fr|Sa|Su)(?:-(?:Mo|Tu|We|Th|Fr|Sa|Su))?,?)+)?\s*(.*)$/);
+    if (!m) return null;
+    const days = new Set();
+    if (m[1]) for (const part of m[1].split(",").filter(Boolean)) {
+      const [a, b] = part.split("-").map(x => D.indexOf(x));
+      for (let i = a; ; i = (i + 1) % 7) { days.add(i); if (b === undefined || i === b) break; }
+    } else D.forEach((_, i) => days.add(i));
+    const rest = m[2].trim();
+    let spans = [];
+    if (/^(off|closed)$/i.test(rest)) spans = [];
+    else {
+      for (const t of rest.split(",")) {
+        const x = t.trim().match(/^(\d{1,2}):(\d{2})-(\d{1,2}):(\d{2})\+?$/);
+        if (!x) return null; // a form this reader does not know
+        spans.push([+x[1] * 60 + +x[2], +x[3] * 60 + +x[4]]);
+      }
+    }
+    days.forEach(d => { plan[d] = spans; });
+  }
+  const yest = (today + 6) % 7;
+  const inSpan = ([a, b], t) => b > a ? t >= a && t < b : t >= a || t < b; // b <= a: open past midnight
+  if (plan[today].some(s => s[1] > s[0] ? inSpan(s, mins) : mins >= s[0])) return true;
+  if (plan[yest].some(s => s[1] <= s[0] && mins < s[1])) return true; // still open from last night
+  return false;
+}
+const isSaved = (x) => favs.places.some(p => same(p.name, x.name) && (typeof p.lat !== "number" || km(p, x) < 0.3));
+async function overpass(q) {
+  let last;
+  for (const url of OVERPASS) {
+    try {
+      const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), url === OVERPASS[OVERPASS.length - 1] ? 40000 : 15000); // a busy server must not hang the page
+      const r = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: ctl.signal })
+        .finally(() => clearTimeout(timer));
+      if (r.ok) { const j = await r.json(); console.log("discover: answered by", url); return j; } // a broken server sends an HTML page: json() throws
+      last = new Error("HTTP " + r.status); console.warn("discover: server failed", url, r.status);
+    } catch (e) { last = e; console.warn("discover: server failed", url, e); }
+  }
+  throw last || new Error("no server");
+}
+async function findDisc(force) {
+  if (!nearPos || discAsk) { console.log("discover: skipped", nearPos ? "search running" : "no position yet"); return; }
+  const key = nearPos.lat.toFixed(3) + "," + nearPos.lon.toFixed(3); // about 100 m
+  if (!force && disc && disc.key === key && Date.now() - disc.at < 10 * 60000) { console.log("discover: cached result used", key); return; }
+  const seq = ++discSeq; discErr = "";
+  discAsk = (async () => {
+    let r, items = [];
+    for (r of [500, 1500, 3000]) { // small first: a city centre has plenty, and the servers answer faster
+      const j = await overpass(discQuery(nearPos.lat, nearPos.lon, r));
+      const seen = new Set();
+      items = (j.elements || []).map(discItem).filter(x => x && !seen.has(x.name.toLowerCase() + x.cat) && seen.add(x.name.toLowerCase() + x.cat));
+      console.log("discover: radius", r, "found", items.length);
+      if (items.length >= 15) break;
+    }
+    if (seq === discSeq) disc = { key, at: Date.now(), r, items };
+    else console.log("discover: older search dropped");
+  })().catch(e => { console.warn("discover failed", e); discErr = "Could not reach OpenStreetMap. Check the internet and tap Update."; })
+    .finally(() => { discAsk = null; if (view() === "near" && nearTab === "disc") renderNear(); });
+  renderNear();
+}
+function renderDisc() {
+  const ul = $("nearList"), chips = $("nearChips"); ul.innerHTML = ""; chips.innerHTML = ""; chips.hidden = true;
+  const st = $("nearStatus");
+  if (!nearPos) { st.textContent = nearErr || "Finding your location…"; return; }
+  if (!disc && !discAsk && !discErr) findDisc(false);
+  if (discAsk && !disc) { st.textContent = "Looking for places near you…"; return; }
+  if (!disc) { st.textContent = discErr || "Looking for places near you…"; return; }
+  const all = disc.items.filter(x => !isSaved(x)).map(x => ({ x, d: km(nearPos, x) })).sort((a, b) => a.d - b.d);
+  const present = CATS.filter(k => all.some(o => o.x.cat === k));
+  if (discCat !== "All" && !present.includes(discCat)) discCat = "All";
+  ["All", ...present].forEach(k => {
+    const n = k === "All" ? all.length : all.filter(o => o.x.cat === k).length;
+    const b = btn("", `Show ${k}, ${n}`, () => { discCat = k; renderNear(); });
+    if (k !== "All") { const e = document.createElement("span"); e.className = "cemo"; e.textContent = CAT_ICON[k]; b.appendChild(e); }
+    const l = document.createElement("span"); l.textContent = k; const c = document.createElement("span"); c.className = "ccount"; c.textContent = n;
+    b.append(l, c); b.className = "chip" + (k === discCat ? " on" : ""); b.setAttribute("aria-pressed", String(k === discCat));
+    chips.appendChild(b);
+  });
+  chips.hidden = !all.length;
+  const shown = all.filter(o => discCat === "All" || o.x.cat === discCat).slice(0, NEAR_ROWS);
+  const age = Math.round((Date.now() - disc.at) / 60000);
+  st.textContent = discErr || (all.length ? `New places within ${nearDist(disc.r / 1000)}, from OpenStreetMap` + (age ? `, ${age} min ago.` : ".") + " Tap one to see it on Google Maps." + (discAsk ? " Updating…" : "")
+    : `No new places found within ${nearDist(disc.r / 1000)}.` + (discAsk ? " Updating…" : ""));
+  shown.forEach(({ x, d }) => {
+    const li = document.createElement("li"); li.className = "fplace";
+    const row = document.createElement("a"); row.className = "prow"; row.target = "_blank"; row.rel = "noopener";
+    row.href = gSearch([x.name, x.addr, x.town || nearCityName(x)].filter(Boolean).join(", "));
+    row.setAttribute("aria-label", `${x.name}, ${nearDist(d)} away. Open in Google Maps`);
+    const ic = document.createElement("span"); ic.className = "pico"; ic.textContent = CAT_ICON[x.cat];
+    const txt = document.createElement("span"); txt.className = "ptxt";
+    const nm = document.createElement("span"); nm.className = "pname"; nm.textContent = x.name;
+    const sub = document.createElement("span"); sub.className = "psub";
+    const o = openNow(x.hours); // first, so a long line never cuts it off
+    if (o !== null) { const s = document.createElement("span"); s.className = o ? "open" : "shut"; s.textContent = o ? "Open" : "Closed"; sub.append(s, " · "); }
+    sub.append([x.cat, x.kind].filter(Boolean).join(" · "));
+    txt.append(nm, sub);
+    const dist = document.createElement("span"); dist.className = "ndist"; dist.textContent = nearDist(d);
+    const w = nearWalk(d); if (w) { const sm = document.createElement("small"); sm.textContent = w; dist.appendChild(sm); }
+    row.append(ic, txt, dist);
+    const add = document.createElement("button"); add.className = "addp"; add.setAttribute("aria-label", "Save " + x.name);
+    add.innerHTML = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>';
+    add.onclick = () => saveDisc(x, add);
+    li.append(row, add); ul.appendChild(li);
+  });
+  console.log("discover:", { shown: shown.length, new: all.length, found: disc.items.length, cat: discCat });
+}
+// Your saved city nearest to a point (within 25 km), for a Google Maps search that needs a town.
+function nearCityName(x) {
+  const n = favs.places.filter(p => typeof p.lat === "number").map(p => ({ p, d: km(p, x) })).sort((a, b) => a.d - b.d)[0];
+  return n && n.d <= 25 ? n.p.city : "";
+}
+// The city for a found place: the city of your nearest saved place within 25 km (your own spelling),
+// else the city OpenStreetMap gives for that point.
+async function discCity(x) {
+  const mine = nearCityName(x);
+  if (mine) return { name: mine };
+  try {
+    const r = await fetch(`https://photon.komoot.io/reverse?lat=${x.lat}&lon=${x.lon}&limit=1`);
+    const pr = r.ok ? (await r.json()).features?.[0]?.properties : null;
+    const name = pr && (pr.city || pr.town || pr.village || pr.county);
+    if (name) return { name, cc: (pr.countrycode || "").toUpperCase() };
+    console.warn("discover: no city for", x.name, pr);
+  } catch (e) { console.warn("discover: city lookup failed", e); }
+  return null;
+}
+async function saveDisc(x, b) {
+  if (isSaved(x)) return;
+  b.disabled = true;
+  const c = await discCity(x);
+  if (!c) { b.disabled = false; $("nearStatus").textContent = `Could not find the city of "${x.name}". Check the internet and try again.`; return; }
+  const f = { name: x.name, city: c.name, cat: x.cat, lat: x.lat, lon: x.lon };
+  if (x.addr) f.addr = `${x.addr}, ${x.town || c.name}`; // with the town, so its Maps link finds the right street
+  favs.places.push(f); const rec = cityRec(c.name); if (c.cc && rec && !rec.cc) rec.cc = c.cc;
+  const ok = saveFavs();
+  console.log("discover: saved", { name: x.name, city: c.name, ok });
+  b.classList.add("done"); b.innerHTML = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>';
+  b.setAttribute("aria-label", x.name + " saved");
+  $("nearStatus").textContent = ok ? `Saved "${x.name}" in ${c.name}. It is now in Saved.` : "Could not save: storage is full or blocked.";
+  setTimeout(() => { if (view() === "near" && nearTab === "disc") renderNear(); }, 1500);
+}
+document.querySelectorAll("#nearTabs button").forEach(b => b.onclick = () => { nearTab = b.dataset.t; renderNear(); });
 $("nearBtn").onclick = () => go("near");
 $("nearBack").onclick = () => go("home");
-$("nearRefresh").onclick = () => findMe(true);
+$("nearRefresh").onclick = () => { if (nearTab === "disc") disc = null; findMe(true); };
 
 // ---- Events ----
 // Holidays: Nager.Date (free, no key). Live events: Ticketmaster Discovery API, with the user's own free key,
