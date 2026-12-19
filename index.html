@@ -568,7 +568,7 @@
 </dialog>
 
 <script>
-const APP_VERSION = "2.26.0";
+const APP_VERSION = "2.26.1";
 const KEY = "travelplan.v1";
 const FAV_KEY = "travelplan.favs.v1"; // own key, so "Clear list" never touches favorites
 const $ = (id) => document.getElementById(id);
@@ -1987,7 +1987,12 @@ function findMe(force) {
   nearAsk = new Promise(res => navigator.geolocation.getCurrentPosition(
     p => { nearPos = { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy }; nearAt = Date.now(); console.log("near: got position, accuracy m", Math.round(p.coords.accuracy)); res(); },
     e => { console.log("near: no position", e.code, e.message);
-      nearErr = e.code === 1 ? "Location is off for this app. Turn it on in Settings › Privacy & Security › Location Services › Safari Websites, then tap Update." : "Could not find your location. Tap Update to try again."; res(); },
+      // A Home Screen app can stay "denied" even when Safari is allowed (an iOS bug). Reset Location & Privacy fixes it.
+      const homeApp = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+      nearErr = e.code !== 1 ? "Could not find your location. Tap Update to try again."
+        : "Location is off for this app. Turn it on in Settings › Privacy & Security › Location Services › Safari Websites, and in Settings › Apps › Safari › Location, then tap Update."
+          + (homeApp ? " If it still says this: Settings › General › Transfer or Reset iPhone › Reset › Reset Location & Privacy. Then open this app and tap Allow." : "");
+      console.log("near: denied message", { homeApp }); res(); },
     { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 }))
     .finally(() => { nearAsk = null; $("nearRefresh").disabled = false; if (view() === "near") renderNear(); });
 }
