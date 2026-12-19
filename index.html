@@ -545,7 +545,7 @@
 </dialog>
 
 <script>
-const APP_VERSION = "2.24.0";
+const APP_VERSION = "2.24.1";
 const KEY = "travelplan.v1";
 const FAV_KEY = "travelplan.favs.v1"; // own key, so "Clear list" never touches favorites
 const $ = (id) => document.getElementById(id);
@@ -1854,6 +1854,7 @@ $("backupBtn").onclick = () => {
   } catch (e) { console.error("backup failed", e); homeStatus("Could not save the backup: " + e.message); }
 };
 // Restore: check the file first, ask, then replace all places with the backup's places.
+// Cities with no place in the backup and route stops not in the backup go too.
 $("restoreBtn").onclick = () => $("restoreFile").click();
 $("restoreFile").onchange = async (e) => {
   const file = e.target.files[0]; e.target.value = "";
@@ -1863,8 +1864,8 @@ $("restoreFile").onchange = async (e) => {
     const head = (rows.shift() || []).map(h => h.trim().toLowerCase());
     const n = head.includes("name") && head.includes("city") ? rows.length : 0;
     if (!n) { console.log("restore: skipped, no Name/City columns or no rows", { file: file.name, head }); homeStatus(`"${file.name}" is not a backup. It has no places with Name and City.`); return; }
-    if (!confirm(`Replace your ${favs.places.length} place(s) with the ${n} place(s) in "${file.name}"?\n\nPlaces that are not in the backup will be removed.`)) { console.log("restore: cancelled by user"); return; }
-    const old = favs.places, oldNag = localStorage.getItem(NAG_KEY);
+    if (!confirm(`Replace your ${favs.places.length} place(s) with the ${n} place(s) in "${file.name}"?\n\nPlaces and cities that are not in the backup will be removed.`)) { console.log("restore: cancelled by user"); return; }
+    const old = favs.places, oldCities = favs.cities.slice(), oldNag = localStorage.getItem(NAG_KEY);
     favs.places = [];
     $("restoreBtn").disabled = true;
     let ok = false;
@@ -1872,14 +1873,25 @@ $("restoreFile").onchange = async (e) => {
     catch (err) { console.error("restore import failed", err); ok = false; }
     $("restoreBtn").disabled = false;
     if (!ok) { // nothing came in or it could not be saved: put the old places back
-      favs.places = old; saveFavs(false); renderHome();
+      favs.places = old; favs.cities = oldCities; saveFavs(false); renderHome();
       if (oldNag === null) localStorage.removeItem(NAG_KEY); else localStorage.setItem(NAG_KEY, oldNag); showNag();
       console.log("restore: failed, old places kept", { old: old.length });
       homeStatus(`Could not restore from "${file.name}". Your ${old.length} place(s) are unchanged.`);
       return;
     }
+    // Keep a city (with its flag) only if the backup has a place in it.
+    const citiesBefore = favs.cities.length;
+    favs.cities = favs.cities.filter(c => favs.places.some(p => same(p.city, c.name)));
+    saveFavs(false);
+    // The route keeps only stops that are in the backup; a route in a removed city is cleared.
+    const stopsBefore = state.places.length;
+    if (!favs.cities.some(c => same(c.name, state.city))) state = { city: "", places: [], legs: {} };
+    else state.places = state.places.filter(r => favs.places.some(p => same(p.city, state.city) && same(p.name, r.name)));
+    if (state.places.length !== stopsBefore) { state.legs = {}; save(); console.log("restore: route stops", stopsBefore, "->", state.places.length); }
+    else console.log("restore: route unchanged", { city: state.city, stops: stopsBefore });
+    renderHome();
     localStorage.removeItem(NAG_KEY); showNag(); // the places now match a backup
-    console.log("restore:", { from: file.name, before: old.length, after: favs.places.length });
+    console.log("restore:", { from: file.name, before: old.length, after: favs.places.length, cities: [citiesBefore, favs.cities.length] });
     homeStatus(`Restored ${favs.places.length} place(s) from "${file.name}".`);
   } catch (err) { console.error("restore failed", err); homeStatus("Restore failed: " + err.message); }
 };
