@@ -146,12 +146,20 @@
   .tile .tchev { position: absolute; top: 14px; right: 12px; width: 18px; height: 18px; color: var(--muted); }
   .tile.add { border-style: dashed; background: transparent; color: var(--muted); box-shadow: none; }
   /* Cities with no places yet, and the add tile: one-line rows, at the end */
-  .tile.small { min-height: 0; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 14px; }
+  .tile.small { min-height: 50px; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 14px; }
   .tile.small .flag { align-self: center; font-size: 20px; }
   .tile.small .tname { flex: 1; font-size: 15px; font-weight: 600; }
   .tile.small .tchev { position: static; width: 16px; height: 16px; }
   .tile.add .tchev { display: none; }
-  .smallgrid { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 4px; }
+  /* Cities with places: flag, name and count on one line */
+  .tile.row { min-height: 50px; display: flex; align-items: center; gap: 8px; padding: 12px; border-radius: 14px; }
+  .tile.row .flag { flex: none; align-self: center; font-size: 20px; }
+  .tile.row .tname { flex: 1; min-width: 0; text-align: left; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; word-break: normal; }
+  .tile.row .tcount { flex: none; white-space: nowrap; gap: 3px; }
+  .tile.row .tcount svg.ico { width: 13px; height: 13px; }
+  .tile.row .tchev { display: none; } /* the whole card is the button; the room goes to the name */
+  #cityGrid .empty { grid-column: 1 / -1; }
+  #cityGrid > .add.wide { grid-column: 1 / -1; } /* alone on its row: fill it */
   #cityMap { height: 230px; border-radius: 14px; border: 1px solid var(--line); margin-bottom: 10px; z-index: 0; }
   .hometop { display: flex; justify-content: space-between; align-items: center; }
   .hometop h1 { margin-bottom: 12px; }
@@ -545,7 +553,7 @@
 </dialog>
 
 <script>
-const APP_VERSION = "2.24.1";
+const APP_VERSION = "2.25.0";
 const KEY = "travelplan.v1";
 const FAV_KEY = "travelplan.favs.v1"; // own key, so "Clear list" never touches favorites
 const $ = (id) => document.getElementById(id);
@@ -667,9 +675,9 @@ async function fillFlags() {
   } finally { flagsRunning = false; }
 }
 function tile(c, n, small) {
-  const b = document.createElement("button"); b.className = small ? "tile small" : "tile"; b.dataset.city = ckey("", c.name);
+  const b = document.createElement("button"); b.className = small ? "tile small" : "tile row"; b.dataset.city = ckey("", c.name);
   const parts = [["flag", flag(c.cc)], ["tname", c.name]];
-  if (!small) parts.push(["tcount", n === 1 ? "1 place" : `${n} places`]);
+  if (!small) parts.push(["tcount", String(n)]);
   for (const [cls, txt] of parts) { const s = document.createElement("span"); s.className = cls; s.textContent = txt; b.appendChild(s); }
   const pin = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.1-7-11a7 7 0 0 1 14 0c0 4.9-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>';
   if (!small) b.querySelector(".tcount").insertAdjacentHTML("afterbegin", pin);
@@ -678,7 +686,7 @@ function tile(c, n, small) {
   b.onclick = () => go("city", c.name);
   return b;
 }
-// Cities with places first (big squares), then cities with no places yet (small), then "Add city".
+// Cities with places first (one-line cards with a count), then cities with no places yet (small), then "Add city".
 function renderHome() {
   const g = $("cityGrid"); g.innerHTML = "";
   const counts = new Map();
@@ -688,9 +696,8 @@ function renderHome() {
   const shown = q ? all.filter(c => c.name.toLowerCase().includes(q)) : all;
   const n = (c) => counts.get(ckey("", c.name)) || 0;
   shown.filter(c => n(c)).forEach(c => g.appendChild(tile(c, n(c), false)));
-  const sg = document.createElement("div"); sg.className = "grid smallgrid"; // own rows, so small tiles never stretch
-  shown.filter(c => !n(c)).forEach(c => sg.appendChild(tile(c, 0, true)));
-  g.appendChild(sg);
+  // All cards are one line of the same height, so they share one grid and the rows stay full.
+  shown.filter(c => !n(c)).forEach(c => g.appendChild(tile(c, 0, true)));
   if (q && !shown.length) { const e = document.createElement("div"); e.className = "empty"; e.textContent = `No city matches "${q}".`; g.appendChild(e); }
   const add = document.createElement("button"); add.className = "tile add small";
   add.innerHTML = `<span class="flag"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><span class="tname">Add city</span>`;
@@ -699,7 +706,8 @@ function renderHome() {
     if (!name) return;
     cityRec(name); saveFavs(); go("city", name);
   };
-  sg.appendChild(add);
+  if (g.querySelectorAll(".tile").length % 2 === 0) add.classList.add("wide"); // it would be alone on its row
+  g.appendChild(add);
   fillFlags();
 }
 
