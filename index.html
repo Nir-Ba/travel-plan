@@ -367,9 +367,13 @@
     </div>
     </div>
     <div class="setrow">
-      <button id="backupBtn" class="setbtn" title="Save all places as a CSV file. Import it with Import from Google Maps to restore."><span class="setico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></svg></span><span class="settxt"><b>Save backup</b><small>All places as a CSV file. Import it to restore.</small></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+      <button id="backupBtn" class="setbtn" title="Save all places as a CSV file. Use Restore from backup to bring them back."><span class="setico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></svg></span><span class="settxt"><b>Save backup</b><small>All places as a CSV file</small></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+    </div>
+    <div class="setrow">
+      <button id="restoreBtn" class="setbtn" title="Replace all places with the places in a backup CSV"><span class="setico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 8v4l3 2"/></svg></span><span class="settxt"><b>Restore from backup</b><small>Replace all places with a backup CSV</small></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
     </div>
     <input type="file" id="impFile" accept=".csv,text/csv" hidden>
+    <input type="file" id="restoreFile" accept=".csv,text/csv" hidden>
     <div class="sethead evhead">Events</div>
     <div class="setrow evkeyrow">
       <label class="evkey"><span>Ticketmaster key</span><input id="tmKey" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Paste your Consumer Key"></label>
@@ -541,7 +545,7 @@
 </dialog>
 
 <script>
-const APP_VERSION = "2.23.0";
+const APP_VERSION = "2.24.0";
 const KEY = "travelplan.v1";
 const FAV_KEY = "travelplan.favs.v1"; // own key, so "Clear list" never touches favorites
 const $ = (id) => document.getElementById(id);
@@ -1067,7 +1071,7 @@ async function importFiles(files) {
     if (col("name") < 0 || col("city") < 0) {
       saveFavs(); renderHome(); // keep rows from the files before this one
       homeStatus((added ? `Imported ${added} place(s). ` : "") + `"${file.name}" has no Name and City columns. Use the sheet made on the Mac.`);
-      return;
+      return false;
     }
     for (const r of rows) {
       const g = (n) => (col(n) >= 0 ? (r[col(n)] || "").trim() : "");
@@ -1103,10 +1107,11 @@ async function importFiles(files) {
   }
   const ok = saveFavs(); renderHome();
   console.log("import:", { read, added, dup, skipped, noCity, renamed, favUp, saved: ok });
-  if (!ok) { homeStatus(`Read ${added} place(s), but could not save them. Storage is full or blocked.`); return; }
+  if (!ok) { homeStatus(`Read ${added} place(s), but could not save them. Storage is full or blocked.`); return false; }
   homeStatus(`Imported ${added} place(s).` + (renamed ? ` ${renamed} with the same name as another place got their street added.` : "")
     + (dup ? ` ${dup} already saved.` : "") + (favUp ? ` ${favUp} starred again.` : "") + (skipped ? ` ${skipped} skipped (Include = no).` : "")
     + (noCity ? ` ${noCity} have no city: add one in the sheet and import again.` : ""));
+  return added > 0;
 }
 
 // ---- Pages: #/ home, #city/<name>, #plan ----
@@ -1847,6 +1852,36 @@ $("backupBtn").onclick = () => {
     localStorage.removeItem(NAG_KEY); showNag();
     homeStatus(`Saved ${favs.places.length} place(s) to "${name}". On the iPhone it is in Files › Downloads.`);
   } catch (e) { console.error("backup failed", e); homeStatus("Could not save the backup: " + e.message); }
+};
+// Restore: check the file first, ask, then replace all places with the backup's places.
+$("restoreBtn").onclick = () => $("restoreFile").click();
+$("restoreFile").onchange = async (e) => {
+  const file = e.target.files[0]; e.target.value = "";
+  if (!file) return;
+  try {
+    const rows = parseCSV(await file.text());
+    const head = (rows.shift() || []).map(h => h.trim().toLowerCase());
+    const n = head.includes("name") && head.includes("city") ? rows.length : 0;
+    if (!n) { console.log("restore: skipped, no Name/City columns or no rows", { file: file.name, head }); homeStatus(`"${file.name}" is not a backup. It has no places with Name and City.`); return; }
+    if (!confirm(`Replace your ${favs.places.length} place(s) with the ${n} place(s) in "${file.name}"?\n\nPlaces that are not in the backup will be removed.`)) { console.log("restore: cancelled by user"); return; }
+    const old = favs.places, oldNag = localStorage.getItem(NAG_KEY);
+    favs.places = [];
+    $("restoreBtn").disabled = true;
+    let ok = false;
+    try { ok = await importFiles([file]); }
+    catch (err) { console.error("restore import failed", err); ok = false; }
+    $("restoreBtn").disabled = false;
+    if (!ok) { // nothing came in or it could not be saved: put the old places back
+      favs.places = old; saveFavs(false); renderHome();
+      if (oldNag === null) localStorage.removeItem(NAG_KEY); else localStorage.setItem(NAG_KEY, oldNag); showNag();
+      console.log("restore: failed, old places kept", { old: old.length });
+      homeStatus(`Could not restore from "${file.name}". Your ${old.length} place(s) are unchanged.`);
+      return;
+    }
+    localStorage.removeItem(NAG_KEY); showNag(); // the places now match a backup
+    console.log("restore:", { from: file.name, before: old.length, after: favs.places.length });
+    homeStatus(`Restored ${favs.places.length} place(s) from "${file.name}".`);
+  } catch (err) { console.error("restore failed", err); homeStatus("Restore failed: " + err.message); }
 };
 $("saveNagBtn").onclick = () => { if (view() !== "home") go("home"); setTimeout(() => $("backupBtn").onclick(), 0); };
 // City page
