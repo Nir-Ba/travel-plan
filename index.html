@@ -232,8 +232,11 @@
   .pickbar button.link { font-size: 14px; font-weight: 600; }
   button.link { background: transparent; padding: 4px 0; color: var(--accent); font-size: 14px; }
   /* Place list: one grouped card, rows split by thin lines */
-  #favPlaces { list-style: none; padding: 0; margin: 0 0 8px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
-  #favPlaces:has(> li.empty:only-child) { background: transparent; border: 0; }
+  #favPlaces, #nearList { list-style: none; padding: 0; margin: 0 0 8px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+  #favPlaces:has(> li.empty:only-child), #nearList:has(> li.empty:only-child) { background: transparent; border: 0; }
+  #nearList:empty { display: none; }
+  .prow .ndist { flex: none; text-align: right; font-size: 14px; font-weight: 600; color: var(--accent); line-height: 1.25; }
+  .prow .ndist small { display: block; font-size: 12px; font-weight: 500; color: var(--muted); }
   li.fplace { display: flex; align-items: center; gap: 10px; padding: 10px 8px 10px 12px; border-top: 1px solid var(--line); }
   li.fplace:first-child { border-top: 0; }
   li.fplace input[type=checkbox] { appearance: none; -webkit-appearance: none; margin: 0; padding: 0; width: 22px; min-width: 22px; max-width: 22px; height: 22px; flex: 0 0 22px; box-sizing: border-box; background: transparent;
@@ -353,7 +356,8 @@
 <section id="homeView">
   <div class="hometop">
     <h1>Travel Plan <span id="ver" style="font-size:13px;font-weight:500;color:var(--muted);letter-spacing:0"></span></h1>
-    <button id="setBtn" aria-label="Settings" aria-expanded="false" title="Settings"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+    <div class="topacts"><button id="nearBtn" class="pillbtn" title="Your saved places, the nearest first"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/></svg><span>Near me</span></button>
+    <button id="setBtn" aria-label="Settings" aria-expanded="false" title="Settings"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
   </div>
   <div class="section setcard" id="setPanel" hidden>
     <div class="sethead">Import and backup</div>
@@ -404,6 +408,17 @@
     <button id="citySearchX" type="button" aria-label="Clear search" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button>
   </div>
   <div class="grid" id="cityGrid"></div>
+</section>
+
+<section id="nearView" hidden>
+  <div class="topbar">
+    <button id="nearBack" class="back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span>Cities</span></button>
+    <div class="topacts"><button id="nearRefresh" class="pillbtn" title="Find my location again"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg><span>Update</span></button></div>
+  </div>
+  <h1>Near me</h1>
+  <div class="status" id="nearStatus"></div>
+  <div class="chips" id="nearChips" role="group" aria-label="Filter by category"></div>
+  <ul id="nearList"></ul>
 </section>
 
 <section id="cityView" hidden>
@@ -553,7 +568,7 @@
 </dialog>
 
 <script>
-const APP_VERSION = "2.25.0";
+const APP_VERSION = "2.26.0";
 const KEY = "travelplan.v1";
 const FAV_KEY = "travelplan.favs.v1"; // own key, so "Clear list" never touches favorites
 const $ = (id) => document.getElementById(id);
@@ -1123,11 +1138,11 @@ async function importFiles(files) {
 }
 
 // ---- Pages: #/ home, #city/<name>, #plan ----
-function view() { const h = location.hash; return h.startsWith("#city/") ? "city" : h === "#plan" ? "plan" : "home"; }
-function go(v, city) { location.hash = v === "city" ? "city/" + encodeURIComponent(city) : v === "plan" ? "plan" : "/"; }
+function view() { const h = location.hash; return h.startsWith("#city/") ? "city" : h === "#plan" ? "plan" : h === "#near" ? "near" : "home"; }
+function go(v, city) { location.hash = v === "city" ? "city/" + encodeURIComponent(city) : v === "plan" ? "plan" : v === "near" ? "near" : "/"; }
 function route() {
   const v = view();
-  $("homeView").hidden = v !== "home"; $("cityView").hidden = v !== "city"; $("planView").hidden = v !== "plan";
+  $("homeView").hidden = v !== "home"; $("cityView").hidden = v !== "city"; $("planView").hidden = v !== "plan"; $("nearView").hidden = v !== "near";
   showNag();
   if (v === "city") {
     let c; try { c = decodeURIComponent(location.hash.slice(6)); } catch (e) { return go("home"); } // broken link
@@ -1136,8 +1151,13 @@ function route() {
     if ($("placeDlg").open) $("placeDlg").close();
     showAdd(!cityPlaces().length, false); // a new city opens with the add form
     renderCity();
+    if (nearOpen) { // tapped in Near me: mark the place in the list and open it
+      const p = nearOpen; nearOpen = null;
+      if (favs.places.includes(p)) { hlKey = pkey(p); catFilter = "All"; renderCity(); showHl(); openPlace(p); }
+    }
   } else if (v === "plan") applyMode();
-  else renderHome();
+  else if (v === "near") { renderNear(); findMe(false); }
+  else { fromNear = false; renderHome(); } // back on home: a city's back button goes home again
   window.scrollTo(0, 0);
 }
 
@@ -1953,6 +1973,78 @@ $("pdDel").onclick = () => {
 };
 $("newCat").value = "Other"; syncCatPick("newCat", "newCatPick");
 
+// ---- Near me: your saved places, the nearest first ----
+const NEAR_ROWS = 40;   // the nearest 40 places; more are not useful on a walk
+const NEAR_FAR = 50;    // km: past this, none of your places is "near"
+let nearPos = null, nearAt = 0, nearAsk = null, nearErr = "", nearCat = "All", nearOpen = null, fromNear = false;
+const nearDist = (k) => k < 1 ? `${Math.max(10, Math.round(k * 100) * 10)} m` : k < 10 ? `${k.toFixed(1)} km` : `${Math.round(k).toLocaleString()} km`;
+const nearWalk = (k) => { const m = Math.max(1, Math.round(k * 1000 / 80)); return m < 60 ? `${m} min walk` : ""; }; // about 80 m a minute
+function findMe(force) {
+  if (nearAsk) return;
+  if (!force && nearPos && Date.now() - nearAt < 60000) { console.log("near: position is fresh, not asked again"); return; }
+  if (!navigator.geolocation) { nearErr = "This browser cannot share your location."; console.log("near: no geolocation API"); renderNear(); return; }
+  nearErr = ""; $("nearStatus").textContent = "Finding your location…"; $("nearRefresh").disabled = true;
+  nearAsk = new Promise(res => navigator.geolocation.getCurrentPosition(
+    p => { nearPos = { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy }; nearAt = Date.now(); console.log("near: got position, accuracy m", Math.round(p.coords.accuracy)); res(); },
+    e => { console.log("near: no position", e.code, e.message);
+      nearErr = e.code === 1 ? "Location is off for this app. Turn it on in Settings › Privacy & Security › Location Services › Safari Websites, then tap Update." : "Could not find your location. Tap Update to try again."; res(); },
+    { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 }))
+    .finally(() => { nearAsk = null; $("nearRefresh").disabled = false; if (view() === "near") renderNear(); });
+}
+function renderNear() {
+  const ul = $("nearList"), chips = $("nearChips"); ul.innerHTML = ""; chips.innerHTML = "";
+  const withPt = favs.places.filter(p => typeof p.lat === "number" && typeof p.lon === "number" && !isTip(p));
+  const noPt = favs.places.filter(p => !isTip(p)).length - withPt.length;
+  if (!nearPos) {
+    $("nearStatus").textContent = nearErr || (nearAsk ? "Finding your location…" : "");
+    chips.hidden = true; return;
+  }
+  const all = withPt.map(p => ({ p, d: km(nearPos, p) })).filter(x => x.d <= NEAR_FAR).sort((a, b) => a.d - b.d);
+  const age = Math.round((Date.now() - nearAt) / 60000);
+  const where = `Within ${NEAR_FAR} km of you` + (nearPos.acc > 100 ? ` (location rough, about ${nearDist(nearPos.acc / 1000)})` : "") + (age ? `, ${age} min ago.` : ".");
+  if (!all.length) {
+    const near1 = withPt.map(p => ({ p, d: km(nearPos, p) })).sort((a, b) => a.d - b.d)[0];
+    $("nearStatus").textContent = nearErr || ("None of your places is within " + NEAR_FAR + " km." + (near1 ? ` The nearest is ${near1.p.name} in ${near1.p.city}, ${nearDist(near1.d)} away.` : ""));
+    chips.hidden = true; console.log("near: nothing within", NEAR_FAR, "km", { withPt: withPt.length }); return;
+  }
+  // Chips: All, Favorites, then each category that has a place near you
+  const present = CATS.filter(k => all.some(x => catOf(x.p) === k)), nFav = all.filter(x => x.p.fav).length;
+  if (nearCat !== "All" && !(nearCat === "Fav" ? nFav : present.includes(nearCat))) nearCat = "All";
+  ["All", ...(nFav ? ["Fav"] : []), ...present].forEach(k => {
+    const n = k === "All" ? all.length : k === "Fav" ? nFav : all.filter(x => catOf(x.p) === k).length;
+    const b = btn("", `Show ${k === "Fav" ? "favorites" : k}, ${n}`, () => { nearCat = k; renderNear(); });
+    if (k === "Fav") b.insertAdjacentHTML("beforeend", '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg>');
+    else if (k !== "All") { const e = document.createElement("span"); e.className = "cemo"; e.textContent = CAT_ICON[k]; b.appendChild(e); }
+    const l = document.createElement("span"); l.textContent = k === "All" ? "All" : k === "Fav" ? "Favorites" : k;
+    const c = document.createElement("span"); c.className = "ccount"; c.textContent = n;
+    b.append(l, c); b.className = "chip" + (k === nearCat ? " on" : ""); b.setAttribute("aria-pressed", String(k === nearCat));
+    chips.appendChild(b);
+  });
+  chips.hidden = false;
+  const shown = all.filter(x => nearCat === "All" || (nearCat === "Fav" ? x.p.fav : catOf(x.p) === nearCat)).slice(0, NEAR_ROWS);
+  $("nearStatus").textContent = nearErr || where + (noPt ? ` ${noPt} place(s) without a map point are not in the list.` : "");
+  shown.forEach(({ p, d }) => {
+    const li = document.createElement("li"); li.className = "fplace";
+    const row = document.createElement("button"); row.className = "prow"; row.setAttribute("aria-label", `Open ${p.name}, ${nearDist(d)} away`);
+    const ic = document.createElement("span"); ic.className = "pico"; ic.textContent = CAT_ICON[catOf(p)];
+    const txt = document.createElement("span"); txt.className = "ptxt";
+    const nm = document.createElement("span"); nm.className = "pname"; nm.textContent = (p.fav ? "★ " : "") + p.name;
+    const sub = document.createElement("span"); sub.className = "psub"; sub.textContent = `${flag(cityCC(p.city))} ${p.city} · ${catOf(p)}` + (p.note ? " · " + p.note.split("\n")[0] : "");
+    txt.append(nm, sub);
+    const dist = document.createElement("span"); dist.className = "ndist"; dist.textContent = nearDist(d);
+    const w = nearWalk(d); if (w) { const sm = document.createElement("small"); sm.textContent = w; dist.appendChild(sm); }
+    const chev = document.createElement("span"); chev.className = "chev";
+    chev.innerHTML = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+    row.append(ic, txt, dist, chev);
+    row.onclick = () => { nearOpen = p; fromNear = true; go("city", p.city); };
+    li.appendChild(row); ul.appendChild(li);
+  });
+  console.log("near:", { shown: shown.length, within: all.length, cat: nearCat, noPoint: noPt });
+}
+$("nearBtn").onclick = () => go("near");
+$("nearBack").onclick = () => go("home");
+$("nearRefresh").onclick = () => findMe(true);
+
 // ---- Events ----
 // Holidays: Nager.Date (free, no key). Live events: Ticketmaster Discovery API, with the user's own free key,
 // kept only in this browser (the repo is public, so no key in the code). City specials: Google search links.
@@ -2261,7 +2353,7 @@ $("evDetPlace").onclick = () => {
   favs.places.push(f); cityRec(curCity); saveFavs(); renderCity();
   $("evDetPlace").classList.add("on"); $("evDetNote").textContent = "Saved. You can add it to a route like any place.";
 };
-$("cityBack").onclick = () => go("home");
+$("cityBack").onclick = () => { if (fromNear) { fromNear = false; go("near"); } else go("home"); };
 $("cityDel").onclick = () => {
   const n = cityPlaces().length;
   if (!confirm(n ? `Remove ${curCity} and its ${n} saved place(s)?` : `Remove ${curCity}?`)) return;
@@ -2349,6 +2441,7 @@ function redraw(why) {
   console.log("Travel Plan redraw:", why, v);
   try {
     if (v === "city" && curCity) renderCity(); else if (v === "home") renderHome(); // plan view keeps its own state
+    else if (v === "near") { renderNear(); findMe(false); } // you may have walked: a position over a minute old is asked again
     const box = $("errBox"); if (box) box.remove(); // drawn again without an error
     document.body.style.transform = "translateZ(0)"; // make Safari paint the page again
     requestAnimationFrame(() => { document.body.style.transform = ""; });
