@@ -76,6 +76,8 @@
   .seg { display: flex; background: var(--line); border-radius: 12px; padding: 3px; gap: 3px; }
   .seg button { flex: 1; background: transparent; padding: 9px 8px; font-size: 15px; }
   .seg button.on { background: var(--card); box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+  .nearradius { margin-top: 8px; }
+  .nearradius button { flex: 1 1 0; min-width: 0; padding: 7px 4px; font-size: 14px; white-space: nowrap; }
   /* Between two stops: a dotted line and a small travel card */
   li.leg { position: relative; margin: -2px 0 8px 0; padding: 0 0 0 46px; }
   li.leg::before { content: ""; position: absolute; left: 25px; top: -6px; bottom: -6px; border-left: 2px dotted var(--line); }
@@ -426,6 +428,7 @@
     <button data-t="saved" role="tab" class="on" aria-selected="true">Saved</button>
     <button data-t="disc" role="tab" aria-selected="false">Discover</button>
   </div>
+  <div class="seg nearradius" id="nearRadius" role="group" aria-label="Radius"></div>
   <div class="status" id="nearStatus"></div>
   <div class="chips" id="nearChips" role="group" aria-label="Filter by category"></div>
   <ul id="nearList"></ul>
@@ -578,7 +581,7 @@
 </dialog>
 
 <script>
-const APP_VERSION = "2.27.1";
+const APP_VERSION = "2.28.0";
 const KEY = "travelplan.v1";
 const FAV_KEY = "travelplan.favs.v1"; // own key, so "Clear list" never touches favorites
 const $ = (id) => document.getElementById(id);
@@ -1985,7 +1988,19 @@ $("newCat").value = "Other"; syncCatPick("newCat", "newCatPick");
 
 // ---- Near me: your saved places, the nearest first ----
 const NEAR_ROWS = 40;   // the nearest 40 places; more are not useful on a walk
-const NEAR_FAR = 50;    // km: past this, none of your places is "near"
+// Radius choices in metres, one set per tab. Discover 0 = Auto (700 m, wider when that finds little).
+// Discover stops at 5 km: Nominatim gives at most 40 results per search, not the nearest ones.
+const NEAR_RADII = { saved: [1000, 5000, 10000, 50000], disc: [0, 500, 1000, 2000, 5000] };
+const RADIUS_KEY = "travelplan.nearradius.v1"; // this phone only, not in the backup
+const nearRadius = { saved: 50000, disc: 0 };
+try {
+  const v = JSON.parse(localStorage.getItem(RADIUS_KEY) || "{}");
+  for (const t in NEAR_RADII) {
+    if (NEAR_RADII[t].includes(v[t])) nearRadius[t] = v[t];
+    else if (v[t] !== undefined) console.log("near: stored radius ignored", t, v[t]);
+  }
+} catch (e) { console.warn("near: could not read the stored radius", e); }
+const radiusLabel = (m) => !m ? "Auto" : m < 1000 ? `${m} m` : `${m / 1000} km`;
 let nearPos = null, nearAt = 0, nearAsk = null, nearErr = "", nearCat = "All", nearOpen = null, fromNear = false, nearTab = "saved";
 const nearDist = (k) => k < 1 ? `${Math.max(10, Math.round(k * 100) * 10)} m` : k < 10 ? `${k.toFixed(1)} km` : `${Math.round(k).toLocaleString()} km`;
 const nearWalk = (k) => { const m = Math.max(1, Math.round(k * 1000 / 80)); return m < 60 ? `${m} min walk` : ""; }; // about 80 m a minute
@@ -2006,8 +2021,24 @@ function findMe(force) {
     { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 }))
     .finally(() => { nearAsk = null; $("nearRefresh").disabled = false; if (view() === "near") { renderNear(); if (nearTab === "disc") findDisc(false); } });
 }
+function renderRadius() {
+  const box = $("nearRadius"); box.innerHTML = "";
+  NEAR_RADII[nearTab].forEach(m => {
+    const on = m === nearRadius[nearTab];
+    const b = btn("", m ? `Show places within ${radiusLabel(m)}` : "Automatic radius", () => setRadius(m));
+    b.textContent = radiusLabel(m); b.className = on ? "on" : ""; b.setAttribute("aria-pressed", String(on));
+    box.appendChild(b);
+  });
+}
+function setRadius(m) {
+  if (m === nearRadius[nearTab]) { console.log("near: radius unchanged", m); return; }
+  nearRadius[nearTab] = m; store(RADIUS_KEY, nearRadius); console.log("near: radius set", nearTab, m);
+  if (nearTab === "disc") { discSeq++; disc = null; discAsk = null; discErr = ""; } // drop the old search
+  renderNear();
+}
 function renderNear() {
   document.querySelectorAll("#nearTabs button").forEach(b => { const on = b.dataset.t === nearTab; b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on)); });
+  renderRadius();
   if (nearTab === "disc") return renderDisc();
   const ul = $("nearList"), chips = $("nearChips"); ul.innerHTML = ""; chips.innerHTML = "";
   const withPt = favs.places.filter(p => typeof p.lat === "number" && typeof p.lon === "number" && !isTip(p));
@@ -2016,13 +2047,14 @@ function renderNear() {
     $("nearStatus").textContent = nearErr || (nearAsk ? "Finding your location…" : "");
     chips.hidden = true; return;
   }
-  const all = withPt.map(p => ({ p, d: km(nearPos, p) })).filter(x => x.d <= NEAR_FAR).sort((a, b) => a.d - b.d);
+  const far = nearRadius.saved / 1000; // km
+  const all = withPt.map(p => ({ p, d: km(nearPos, p) })).filter(x => x.d <= far).sort((a, b) => a.d - b.d);
   const age = Math.round((Date.now() - nearAt) / 60000);
-  const where = `Within ${NEAR_FAR} km of you` + (nearPos.acc > 100 ? ` (location rough, about ${nearDist(nearPos.acc / 1000)})` : "") + (age ? `, ${age} min ago.` : ".");
+  const where = `Within ${far} km of you` + (nearPos.acc > 100 ? ` (location rough, about ${nearDist(nearPos.acc / 1000)})` : "") + (age ? `, ${age} min ago.` : ".");
   if (!all.length) {
     const near1 = withPt.map(p => ({ p, d: km(nearPos, p) })).sort((a, b) => a.d - b.d)[0];
-    $("nearStatus").textContent = nearErr || ("None of your places is within " + NEAR_FAR + " km." + (near1 ? ` The nearest is ${near1.p.name} in ${near1.p.city}, ${nearDist(near1.d)} away.` : ""));
-    chips.hidden = true; console.log("near: nothing within", NEAR_FAR, "km", { withPt: withPt.length }); return;
+    $("nearStatus").textContent = nearErr || ("None of your places is within " + far + " km." + (near1 ? ` The nearest is ${near1.p.name} in ${near1.p.city}, ${nearDist(near1.d)} away.` : ""));
+    chips.hidden = true; console.log("near: nothing within", far, "km", { withPt: withPt.length }); return;
   }
   // Chips: All, Favorites, then each category that has a place near you
   const present = CATS.filter(k => all.some(x => catOf(x.p) === k)), nFav = all.filter(x => x.p.fav).length;
@@ -2124,11 +2156,12 @@ async function nomSearch(q, lat, lon, r) {
 }
 async function findDisc(force) {
   if (!nearPos || discAsk) { console.log("discover: skipped", nearPos ? "search running" : "no position yet"); return; }
-  const key = nearPos.lat.toFixed(3) + "," + nearPos.lon.toFixed(3); // about 100 m
+  const key = nearPos.lat.toFixed(3) + "," + nearPos.lon.toFixed(3) + "," + nearRadius.disc; // about 100 m, per radius
   if (!force && disc && disc.key === key && Date.now() - disc.at < 10 * 60000) { console.log("discover: cached result used", key); return; }
   const seq = ++discSeq, { lat, lon } = nearPos; discErr = "";
   discAsk = (async () => {
-    for (const r of [700, 2000]) { // a box about 700 m each way first; wider when that finds fewer than 15
+    const chosen = nearRadius.disc;
+    for (const r of chosen ? [chosen] : [700, 2000]) { // Auto: a box about 700 m each way first; wider when that finds fewer than 15
       const items = [], seen = new Set(); let fails = 0;
       for (const q of DISC_Q) {
         try {
@@ -2146,7 +2179,7 @@ async function findDisc(force) {
       if (items.length >= 15) break;
     }
   })().catch(e => { console.warn("discover failed", e); discErr = "Could not reach OpenStreetMap. Check the internet and tap Update."; })
-    .finally(() => { discAsk = null; if (view() === "near" && nearTab === "disc") renderNear(); });
+    .finally(() => { if (seq !== discSeq) return; discAsk = null; if (view() === "near" && nearTab === "disc") renderNear(); });
   renderNear();
 }
 function renderDisc() {
@@ -2156,7 +2189,8 @@ function renderDisc() {
   if (!disc && !discAsk && !discErr) findDisc(false);
   if (discAsk && !disc) { st.textContent = "Looking for places near you…"; return; }
   if (!disc) { st.textContent = discErr || "Looking for places near you…"; return; }
-  const all = disc.items.filter(x => !isSaved(x)).map(x => ({ x, d: km(nearPos, x) })).sort((a, b) => a.d - b.d);
+  const all = disc.items.filter(x => !isSaved(x)).map(x => ({ x, d: km(nearPos, x) })).filter(o => !nearRadius.disc || o.d <= nearRadius.disc / 1000) // the search box has corners past the radius
+    .sort((a, b) => a.d - b.d);
   const present = CATS.filter(k => all.some(o => o.x.cat === k));
   if (discCat !== "All" && !present.includes(discCat)) discCat = "All";
   ["All", ...present].forEach(k => {
