@@ -242,8 +242,9 @@
   button.addp { flex: 0 0 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--accent); display: grid; place-items: center; }
   button.addp svg.ico { width: 22px; height: 22px; }
   button.addp.done { color: var(--muted); }
-  .psub .open { color: var(--accent); font-weight: 600; }
-  .psub .shut { color: #c0392b; font-weight: 600; }
+  .prow .phours { display: block; font-size: 13px; font-weight: 400; color: var(--muted); overflow-wrap: anywhere; }
+  .phours .open { color: var(--accent); font-weight: 600; }
+  .phours .shut { color: #c0392b; font-weight: 600; }
   .prow .ndist small { display: block; font-size: 12px; font-weight: 500; color: var(--muted); }
   li.fplace { display: flex; align-items: center; gap: 10px; padding: 10px 8px 10px 12px; border-top: 1px solid var(--line); }
   li.fplace:first-child { border-top: 0; }
@@ -273,6 +274,7 @@
   button.fab { flex: 0 0 52px; border-radius: 50%; font-size: 26px; font-weight: 400; padding: 0; height: 52px; align-self: center; }
   #placeDlg textarea { min-height: 84px; font-size: 16px; line-height: 1.4; background: var(--bg); border-color: transparent; }
   #placeDlg textarea:focus, #placeDlg input[type=tel]:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
+  #placeDlg select:not([hidden]) { background: var(--bg); border-color: transparent; font-size: 16px; }
   #placeDlg input[type=tel] { background: var(--bg); border-color: transparent; font-size: 16px; }
   #placeDlg label.small { text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 600; margin-top: 4px; }
   .catpick { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -506,11 +508,22 @@
     <label class="small" id="pdCatLbl">Category</label>
     <div class="catpick" id="pdCatPick" role="radiogroup" aria-labelledby="pdCatLbl"></div>
     <select id="pdCat" hidden></select>
+    <label class="small" for="pdCity">City</label>
+    <select id="pdCity"></select>
     <a id="pdMap" class="btnlink" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.1-7-11a7 7 0 0 1 14 0c0 4.9-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><span>Open in Google Maps</span></a>
     <div class="pdfoot">
       <button class="pddel" id="pdDel" aria-label="Delete this place"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg><span>Delete</span></button>
       <button class="primary" id="pdDone" autofocus>Done</button>
     </div>
+  </div>
+</dialog>
+
+<dialog id="townDlg">
+  <div class="dlghead"><h2>Which city?</h2><button id="townClose" class="iconbtn" aria-label="Close without saving"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="stack">
+    <div id="townMsg"></div>
+    <button id="townNew" class="primary"></button>
+    <button id="townMine"></button>
   </div>
 </dialog>
 
@@ -581,7 +594,7 @@
 </dialog>
 
 <script>
-const APP_VERSION = "2.28.0";
+const APP_VERSION = "2.29.0";
 const KEY = "travelplan.v1";
 const FAV_KEY = "travelplan.favs.v1"; // own key, so "Clear list" never touches favorites
 const $ = (id) => document.getElementById(id);
@@ -812,9 +825,43 @@ function openPlace(p) {
   $("pdAddr").textContent = p.addr || ""; $("pdAddr").hidden = !p.addr;
   $("pdNote").value = p.note || "";
   $("pdCat").value = catOf(p);
+  fillCityPick(p.city);
   $("pdMap").href = p.gurl || gSearch(placeQ(p, curCity));
   syncPanel();
   $("placeDlg").showModal();
+}
+// The city list in the place panel. Another city = move the place there when the panel closes.
+const NEW_CITY = "\n"; // a trimmed city name can never be this
+let pdCityWas = ""; // the choice before "New city…", to go back to on Cancel
+function fillCityPick(sel) {
+  const s = $("pdCity"); s.innerHTML = "";
+  const names = favCities().map(c => c.name);
+  if (!names.some(n => same(n, sel))) names.push(sel); // a new city, typed just now
+  names.forEach(n => s.add(new Option(n, n)));
+  s.add(new Option("New city…", NEW_CITY));
+  s.value = pdCityWas = names.find(n => same(n, sel));
+}
+// Remove a place that moved away from the saved route of its old city, and build the legs again.
+function dropStop(name, city) {
+  if (!same(state.city, city)) return;
+  const n = state.places.length;
+  state.places = state.places.filter(r => !same(r.name, name));
+  if (state.places.length === n) return;
+  console.log("move place: removed from the route", { name, city });
+  state.legs = {}; state.lastLeg = null; relegs();
+}
+// The saved pin or address can belong to the wrong city too. Ask before removing them.
+async function checkMovedPin(p) {
+  if (typeof p.lat !== "number" || typeof p.lon !== "number") { console.log("move place: no pin to check", p.name); return; }
+  const city = p.city, g = await getCityCenter(city);
+  if (!g) { console.warn("move place: pin not checked, city not found on the map", city); return; }
+  if (!favs.places.includes(p) || p.city !== city || typeof p.lat !== "number") { console.log("move place: pin check skipped, the place changed"); return; }
+  const d = km(g, p);
+  if (d <= MAX_KM) { console.log("move place: pin is fine", { name: p.name, city, km: Math.round(d) }); return; }
+  if (!confirm(`The map pin of "${p.name}" is ${Math.round(d)} km from ${city}, so it is probably wrong.\n\nRemove the pin and address? The place, note and link stay.`)) { console.log("move place: far pin kept by user", p.name); return; }
+  delete p.lat; delete p.lon; delete p.addr;
+  saveFavs(); console.log("move place: far pin removed", p.name);
+  if (view() === "city") renderCity(); else if (view() === "near") renderNear();
 }
 // A tip has no map link. Phone numbers, emails and web links in its text become buttons.
 function syncPanel() {
@@ -850,18 +897,27 @@ function closePlace() {
   if (!p || !favs.places.includes(p)) return;
   const v = $("pdNote").value.trim(), cat = $("pdCat").value, ph = $("pdPhone").value.trim();
   let name = $("pdName").value.trim();
+  const taken = (n, c) => favs.places.some(o => o !== p && same(o.city, c) && same(o.name, n));
+  const from = p.city, oldName = p.name, pick = $("pdCity").value;
+  let to = pick && pick !== NEW_CITY && !same(pick, from) ? pick : "";
+  if (to && taken(name || p.name, to)) {
+    alert(`"${name || p.name}" is already saved in ${to}. This one stays in ${from}.`);
+    console.log("move place: skipped, name in use", { name: name || p.name, to }); to = "";
+  }
   // An empty name, or a name another place in this city has, keeps the old name.
-  if (!name || (!same(name, p.name) && cityPlaces().some(o => o !== p && same(o.name, name)))) {
-    if (name) alert(`"${name}" is already saved in ${curCity}. The old name stays.`);
+  if (!name || (!same(name, p.name) && taken(name, to || from))) {
+    if (name) alert(`"${name}" is already saved in ${from}. The old name stays.`);
     name = p.name;
   }
-  if (name === p.name && v === (p.note || "") && cat === catOf(p) && ph === (p.phone || "")) return; // nothing changed
+  if (!to && name === p.name && v === (p.note || "") && cat === catOf(p) && ph === (p.phone || "")) return; // nothing changed
   if (name !== p.name) { const was = picked.delete(pkey(p)); p.name = name; if (was) picked.add(pkey(p)); }
+  if (to) { picked.delete(pkey(p)); p.city = cityRec(to).name; }
   if (v) p.note = v; else delete p.note;
   if (ph && cat === "Tips") p.phone = ph; else if (cat === "Tips") delete p.phone;
   p.cat = cat;
-  if (saveFavs()) cityStatus(`Saved "${p.name}".`);
+  if (saveFavs()) cityStatus(to ? `Moved "${p.name}" to ${p.city}.` : `Saved "${p.name}".`);
   renderCity();
+  if (to) { console.log("move place:", { name: p.name, from, to: p.city }); dropStop(oldName, from); checkMovedPin(p); }
 }
 function syncPick() {
   const n = chosen().length, t = chosenTips().length;
@@ -1975,6 +2031,12 @@ catPick("pdCat", "pdCatPick"); catPick("newCat", "newCatPick");
 $("newCat").addEventListener("change", () => syncCatPick("newCat", "newCatPick"));
 $("pdNote").addEventListener("input", syncPanel);
 $("pdPhone").addEventListener("input", syncPanel);
+$("pdCity").addEventListener("change", () => {
+  if ($("pdCity").value !== NEW_CITY) { pdCityWas = $("pdCity").value; return; }
+  const name = (prompt("City name, e.g. Tokyo") || "").trim();
+  if (!name) console.log("move place: no new city typed");
+  fillCityPick(name || pdCityWas); // saved when the panel closes
+});
 $("placeDlg").addEventListener("close", closePlace);
 // Save first, then close: the browser does not always fire "close" when the panel opens again soon after.
 $("pdDone").onclick = () => { closePlace(); $("placeDlg").close(); };
@@ -2072,6 +2134,7 @@ function renderNear() {
   chips.hidden = false;
   const shown = all.filter(x => nearCat === "All" || (nearCat === "Fav" ? x.p.fav : catOf(x.p) === nearCat)).slice(0, NEAR_ROWS);
   $("nearStatus").textContent = nearErr || where + (noPt ? ` ${noPt} place(s) without a map point are not in the list.` : "");
+  hoursRows = [];
   shown.forEach(({ p, d }) => {
     const li = document.createElement("li"); li.className = "fplace";
     const row = document.createElement("button"); row.className = "prow"; row.setAttribute("aria-label", `Open ${p.name}, ${nearDist(d)} away`);
@@ -2079,7 +2142,10 @@ function renderNear() {
     const txt = document.createElement("span"); txt.className = "ptxt";
     const nm = document.createElement("span"); nm.className = "pname"; nm.textContent = (p.fav ? "★ " : "") + p.name;
     const sub = document.createElement("span"); sub.className = "psub"; sub.textContent = `${flag(cityCC(p.city))} ${p.city} · ${catOf(p)}` + (p.note ? " · " + p.note.split("\n")[0] : "");
-    txt.append(nm, sub);
+    const hrs = document.createElement("span"); hrs.className = "phours"; const h = hoursGet(p);
+    if (h === undefined) hrs.textContent = "Looking up hours…"; else showHours(hrs, h);
+    hoursRows.push({ p, el: hrs });
+    txt.append(nm, sub, hrs);
     const dist = document.createElement("span"); dist.className = "ndist"; dist.textContent = nearDist(d);
     const w = nearWalk(d); if (w) { const sm = document.createElement("small"); sm.textContent = w; dist.appendChild(sm); }
     const chev = document.createElement("span"); chev.className = "chev";
@@ -2089,6 +2155,7 @@ function renderNear() {
     li.appendChild(row); ul.appendChild(li);
   });
   console.log("near:", { shown: shown.length, within: all.length, cat: nearCat, noPoint: noPt });
+  fillHours();
 }
 // ---- Discover: places near you that you have not saved, from OpenStreetMap (Nominatim, free, no key) ----
 // Nominatim, not Overpass: the public Overpass servers were often down or overloaded (Dec 2026).
@@ -2104,14 +2171,14 @@ function discItem(n) {
   // Cuisine for food; the kind for sights ("viewpoint"). "cafe" under Café says nothing.
   const kind = (t.cuisine || (["tourism", "historic"].includes(n.category) && !same(n.type, cat) && !["attraction", "yes"].includes(n.type) ? n.type : "") || "").split(";")[0].replace(/_/g, " ");
   return { id: n.osm_type + n.osm_id, name: n.name, cat, kind, lat, lon, addr: [a.road, a.house_number].filter(Boolean).join(" "),
-    town: a.city || a.town || a.village || "", hours: t.opening_hours || "" };
+    town: a.city || a.town || a.village || "", cc: (a.country_code || "").toUpperCase(), hours: t.opening_hours || "" };
 }
 // "Open now" from opening_hours. Handles the common forms (Mo-Fr 09:00-18:00; Sa 10:00-14:00; Su off; 24/7).
-// Anything else (holidays, months, weeks) gives null: unknown, so nothing is shown.
-function openNow(h, now = new Date()) {
-  if (!h) return null;
-  h = h.trim(); if (h === "24/7") return true;
-  const D = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"], today = (now.getDay() + 6) % 7, mins = now.getHours() * 60 + now.getMinutes();
+// Gives a list of [from, to] in minutes for each day, Monday first.
+// Anything else (holidays, months, weeks) gives null: then the text is shown as it is.
+function weekPlan(h) {
+  h = h.trim(); if (h === "24/7") return Array.from({ length: 7 }, () => [[0, 1440]]);
+  const D = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
   const plan = Array.from({ length: 7 }, () => []); // per day: list of [from, to] in minutes; a day no rule names is closed
   for (let rule of h.split(";")) {
     rule = rule.trim(); if (!rule) continue;
@@ -2134,11 +2201,72 @@ function openNow(h, now = new Date()) {
     }
     days.forEach(d => { plan[d] = spans; });
   }
-  const yest = (today + 6) % 7;
-  const inSpan = ([a, b], t) => b > a ? t >= a && t < b : t >= a || t < b; // b <= a: open past midnight
-  if (plan[today].some(s => s[1] > s[0] ? inSpan(s, mins) : mins >= s[0])) return true;
-  if (plan[yest].some(s => s[1] <= s[0] && mins < s[1])) return true; // still open from last night
-  return false;
+  return plan;
+}
+// What to show for opening hours now: { open: true, false or null (not known), text }.
+function hoursNow(h, now = new Date()) {
+  if (!h) return { open: null, text: "Hours not listed" };
+  if (h.trim() === "24/7") return { open: true, text: "24 hours" };
+  const plan = weekPlan(h);
+  if (!plan) return { open: null, text: h.trim().replace(/\s*;\s*/g, " · ") };
+  const today = (now.getDay() + 6) % 7, mins = now.getHours() * 60 + now.getMinutes();
+  const hm = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+  const spans = plan[today].slice().sort((a, b) => a[0] - b[0]);
+  const late = plan[(today + 6) % 7].find(s => s[1] <= s[0] && mins < s[1]); // still open from last night
+  if (late) return { open: true, text: `until ${hm(late[1])}` };
+  if (!spans.length) return { open: false, text: "today" };
+  const open = spans.some(([a, b]) => mins >= a && (b <= a || mins < b)); // b <= a: open past midnight
+  return { open, text: "today " + spans.map(([a, b]) => `${hm(a)}–${hm(b)}`).join(", ") };
+}
+// Fill the hours line of a row. h: the opening_hours text, "" = none in OpenStreetMap.
+function showHours(el, h) {
+  const { open, text } = hoursNow(h);
+  el.replaceChildren();
+  if (open !== null) { const s = document.createElement("span"); s.className = open ? "open" : "shut"; s.textContent = open ? "Open" : "Closed"; el.append(s, open || text !== "today" ? " · " : " "); }
+  el.append(text);
+}
+
+// ---- Opening hours of saved places: one Nominatim search per place, kept on this phone, not in the backup ----
+const HOURS_KEY = "travelplan.hours.v1"; // { "name|lat,lon": { t, h } }, h "" = OpenStreetMap has no hours
+const HOURS_TTL = 14 * 864e5, HOURS_NONE_TTL = 7 * 864e5, HOURS_PAUSE = 60000;
+let hoursMem = {}; try { hoursMem = JSON.parse(localStorage.getItem(HOURS_KEY)) || {}; } catch (e) { console.warn("hours: stored list unreadable, starting empty", e); }
+let hoursRows = [], hoursBusy = false, hoursFailAt = 0;
+const hoursId = (p) => `${pkey(p)}|${p.lat.toFixed(4)},${p.lon.toFixed(4)}`;
+function hoursGet(p) {
+  const c = hoursMem[hoursId(p)];
+  return c && Date.now() - c.t < (c.h ? HOURS_TTL : HOURS_NONE_TTL) ? c.h : undefined;
+}
+function hoursPut(p, h) {
+  hoursMem[hoursId(p)] = { t: Date.now(), h };
+  const keys = Object.keys(hoursMem).sort((a, b) => hoursMem[b].t - hoursMem[a].t); keys.slice(500).forEach(k => delete hoursMem[k]); // keep the 500 newest
+  store(HOURS_KEY, hoursMem);
+}
+// The hours of the OpenStreetMap place with this name (in any language) within about 200 m of the pin.
+async function findHours(p) {
+  const hits = (await nomSearch(p.name, p.lat, p.lon, 200))
+    .filter(n => DISC_KEYS.includes(n.category) && [n.name, ...Object.values(n.namedetails || {})].some(x => x && sameTown(x, p.name)))
+    .map(n => ({ h: (n.extratags || {}).opening_hours || "", d: km(p, { lat: parseFloat(n.lat), lon: parseFloat(n.lon) }) }))
+    .sort((a, b) => (!!b.h - !!a.h) || a.d - b.d);
+  return hits.length ? hits[0].h : "";
+}
+// Nearest first, one at a time (Nominatim allows 1 request per second). Stops when you leave the Saved tab.
+async function fillHours() {
+  if (hoursBusy) return;
+  if (Date.now() - hoursFailAt < HOURS_PAUSE) { hoursRows.forEach(r => { if (hoursGet(r.p) === undefined) r.el.textContent = "Hours not loaded. Tap Update to try again."; }); console.log("hours: paused after an error"); return; }
+  hoursBusy = true; let n = 0;
+  try {
+    while (view() === "near" && nearTab === "saved" && !document.hidden) {
+      const r = hoursRows.find(r => hoursGet(r.p) === undefined);
+      if (!r) break;
+      const h = await findHours(r.p); n++;
+      if (!h) console.log("hours: none in OpenStreetMap for", r.p.name);
+      hoursPut(r.p, h);
+      hoursRows.filter(x => x.p === r.p).forEach(x => showHours(x.el, h)); // the list may have been drawn again meanwhile
+    }
+  } catch (e) {
+    console.warn("hours: lookup failed", e); hoursFailAt = Date.now();
+    hoursRows.forEach(r => { if (hoursGet(r.p) === undefined) r.el.textContent = "Hours not loaded. Tap Update to try again."; });
+  } finally { hoursBusy = false; if (n) console.log("hours: looked up", n); }
 }
 // Saved already: the same name nearby, or a saved place of the same kind within 50 m ("Louvre Museum" = "Musée du Louvre").
 const isSaved = (x) => favs.places.some(p => typeof p.lat !== "number" ? same(p.name, x.name)
@@ -2149,7 +2277,7 @@ async function nomSearch(q, lat, lon, r) {
   await nomWait();
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 15000); // a slow answer must not hang the page
   try {
-    const res = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=40&bounded=1&extratags=1&addressdetails=1&accept-language=en&viewbox=${vb}&q=${encodeURIComponent(q)}`, { signal: ctl.signal });
+    const res = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=40&bounded=1&extratags=1&addressdetails=1&namedetails=1&accept-language=en&viewbox=${vb}&q=${encodeURIComponent(q)}`, { signal: ctl.signal });
     if (!res.ok) throw new Error("HTTP " + res.status);
     return await res.json();
   } finally { clearTimeout(timer); }
@@ -2215,10 +2343,9 @@ function renderDisc() {
     const txt = document.createElement("span"); txt.className = "ptxt";
     const nm = document.createElement("span"); nm.className = "pname"; nm.textContent = x.name;
     const sub = document.createElement("span"); sub.className = "psub";
-    const o = openNow(x.hours); // first, so a long line never cuts it off
-    if (o !== null) { const s = document.createElement("span"); s.className = o ? "open" : "shut"; s.textContent = o ? "Open" : "Closed"; sub.append(s, " · "); }
     sub.append([x.cat, x.kind].filter(Boolean).join(" · "));
-    txt.append(nm, sub);
+    const hrs = document.createElement("span"); hrs.className = "phours"; showHours(hrs, x.hours);
+    txt.append(nm, sub, hrs);
     const dist = document.createElement("span"); dist.className = "ndist"; dist.textContent = nearDist(d);
     const w = nearWalk(d); if (w) { const sm = document.createElement("small"); sm.textContent = w; dist.appendChild(sm); }
     row.append(ic, txt, dist);
@@ -2234,39 +2361,89 @@ function nearCityName(x) {
   const n = favs.places.filter(p => typeof p.lat === "number").map(p => ({ p, d: km(p, x) })).sort((a, b) => a.d - b.d)[0];
   return n && n.d <= 25 ? n.p.city : "";
 }
-// The city for a found place: the city of your nearest saved place within 25 km (your own spelling),
-// else the city OpenStreetMap gives for that point.
+// Your cities with a saved pin within 25 km of a point, the nearest first.
+function nearCities(x) {
+  const best = new Map();
+  favs.places.filter(p => p.city && typeof p.lat === "number" && typeof p.lon === "number").forEach(p => {
+    const d = km(p, x), k = ckey("", p.city), o = best.get(k);
+    if (d <= 25 && (!o || d < o.d)) best.set(k, { name: p.city, d });
+  });
+  return [...best.values()].sort((a, b) => a.d - b.d).map(o => o.name);
+}
+// "Tel Aviv" and "Tel Aviv-Yafo" are one city: all the words of one name are inside the other.
+// Used only for cities close to each other, so York never becomes New York.
+function sameTown(a, b) {
+  const w = (t) => " " + t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim() + " ";
+  const x = w(a), y = w(b);
+  return x.trim() !== "" && y.trim() !== "" && (x.includes(y) || y.includes(x));
+}
+// Resolves to the chosen city name, or "" when closed without a choice.
+function askTown(place, town, mine) {
+  return new Promise(res => {
+    const dlg = $("townDlg"); let pick = "";
+    $("townMsg").textContent = `OpenStreetMap says "${place}" is in ${town}. Your nearest saved city is ${mine}.`;
+    $("townNew").textContent = `Save in ${town}`; $("townMine").textContent = `Save in ${mine}`;
+    $("townNew").onclick = () => { pick = town; dlg.close(); };
+    $("townMine").onclick = () => { pick = mine; dlg.close(); };
+    $("townClose").onclick = () => dlg.close();
+    dlg.addEventListener("close", () => res(pick), { once: true });
+    dlg.showModal();
+  });
+}
+const townPick = new Map(); // town|nearest city -> your answer, until the app is closed
+// The city for a found place: the town OpenStreetMap gives, in your own spelling if you have that city.
+// If you have only another city nearby (a suburb, or a name in another language), it asks.
+// Returns { name, cc }, { name, unchecked }, { cancelled } or null.
 async function discCity(x) {
-  const mine = nearCityName(x);
-  if (mine) return { name: mine };
-  try {
-    const r = await fetch(`https://photon.komoot.io/reverse?lat=${x.lat}&lon=${x.lon}&limit=1`);
-    const pr = r.ok ? (await r.json()).features?.[0]?.properties : null;
-    const name = pr && (pr.city || pr.town || pr.village || pr.county);
-    if (name) return { name, cc: (pr.countrycode || "").toUpperCase() };
-    console.warn("discover: no city for", x.name, pr);
-  } catch (e) { console.warn("discover: city lookup failed", e); }
-  return null;
+  let town = x.town, cc = x.cc;
+  if (!town) {
+    try {
+      const r = await fetch(`https://photon.komoot.io/reverse?lat=${x.lat}&lon=${x.lon}&limit=1&lang=en`);
+      const pr = r.ok ? (await r.json()).features?.[0]?.properties : null;
+      town = (pr && (pr.city || pr.town || pr.village || pr.county)) || "";
+      cc = (pr && pr.countrycode || cc || "").toUpperCase();
+      if (!town) console.warn("discover: no city for", x.name, pr);
+    } catch (e) { console.warn("discover: city lookup failed", e); }
+  }
+  const near = nearCities(x);
+  if (!town) {
+    if (!near.length) return null;
+    console.warn("discover: town unknown, nearest saved city used", { name: x.name, city: near[0] });
+    return { name: near[0], unchecked: true };
+  }
+  const mine = near.find(c => same(c, town)) || (favCities().find(c => same(c.name, town)) || {}).name || near.find(c => sameTown(c, town));
+  if (mine) { console.log("discover: town matches a saved city", { town, city: mine }); return { name: mine, cc }; }
+  if (!near.length) { console.log("discover: new city", town); return { name: town, cc }; }
+  const k = ckey(town, near[0]);
+  if (townPick.has(k)) console.log("discover: earlier answer used", { town, city: townPick.get(k) });
+  else {
+    const pick = await askTown(x.name, town, near[0]);
+    if (!pick) { console.log("discover: not saved, no city chosen", x.name); return { cancelled: true }; }
+    townPick.set(k, pick); console.log("discover: city chosen", { town, nearest: near[0], pick });
+  }
+  return { name: townPick.get(k), cc };
 }
 async function saveDisc(x, b) {
   if (isSaved(x)) return;
   b.disabled = true;
   const c = await discCity(x);
   if (!c) { b.disabled = false; $("nearStatus").textContent = `Could not find the city of "${x.name}". Check the internet and try again.`; return; }
+  if (c.cancelled) { b.disabled = false; $("nearStatus").textContent = `"${x.name}" was not saved.`; return; }
   const f = { name: x.name, city: c.name, cat: x.cat, lat: x.lat, lon: x.lon };
   if (x.addr) f.addr = `${x.addr}, ${x.town || c.name}`; // with the town, so its Maps link finds the right street
   favs.places.push(f); const rec = cityRec(c.name); if (c.cc && rec && !rec.cc) rec.cc = c.cc;
+  hoursPut(f, x.hours || ""); // known already, so Saved does not ask again
   const ok = saveFavs();
   console.log("discover: saved", { name: x.name, city: c.name, ok });
   b.classList.add("done"); b.innerHTML = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>';
   b.setAttribute("aria-label", x.name + " saved");
-  $("nearStatus").textContent = ok ? `Saved "${x.name}" in ${c.name}. It is now in Saved.` : "Could not save: storage is full or blocked.";
+  $("nearStatus").textContent = ok ? `Saved "${x.name}" in ${c.name}.` + (c.unchecked ? " The town could not be checked: open the place to change its city." : " It is now in Saved.") : "Could not save: storage is full or blocked.";
   setTimeout(() => { if (view() === "near" && nearTab === "disc") renderNear(); }, 1500);
 }
 document.querySelectorAll("#nearTabs button").forEach(b => b.onclick = () => { nearTab = b.dataset.t; renderNear(); });
 $("nearBtn").onclick = () => go("near");
 $("nearBack").onclick = () => go("home");
-$("nearRefresh").onclick = () => { if (nearTab === "disc") disc = null; findMe(true); };
+$("nearRefresh").onclick = () => { hoursFailAt = 0; if (nearTab === "disc") disc = null; findMe(true); };
 
 // ---- Events ----
 // Holidays: Nager.Date (free, no key). Live events: Ticketmaster Discovery API, with the user's own free key,
