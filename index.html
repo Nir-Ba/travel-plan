@@ -594,7 +594,7 @@
 </dialog>
 
 <script>
-const APP_VERSION = "2.29.0";
+const APP_VERSION = "2.30.0";
 const KEY = "travelplan.v1";
 const FAV_KEY = "travelplan.favs.v1"; // own key, so "Clear list" never touches favorites
 const $ = (id) => document.getElementById(id);
@@ -753,6 +753,7 @@ function renderHome() {
 }
 
 // ---- City page: favorite places with a category ----
+let cityRows = []; // the hours lines on the city page: { p, el }
 let curCity = "", catFilter = "All", picked = new Set(), sugPick = null, gPaste = null; // gPaste: a pasted Google Maps link
 const pkey = (p) => p.name.trim().toLowerCase();
 const cityPlaces = () => favs.places.filter(p => same(p.city, curCity));
@@ -782,6 +783,7 @@ function renderCity() {
   chips.hidden = !ps.length;
   const ul = $("favPlaces"); ul.innerHTML = "";
   if (!ps.length) ul.innerHTML = `<li class="empty">No places yet. Type a name above to add one.</li>`;
+  cityRows = [];
   shownPlaces().forEach(p => {
     const li = document.createElement("li"); li.className = (isTip(p) ? "fplace tip" : "fplace") + (pkey(p) === hlKey ? " hl" : "");
     const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = picked.has(pkey(p));
@@ -795,6 +797,10 @@ function renderCity() {
     sub.textContent = isTip(p) ? ([p.phone, p.note && p.note.split("\n")[0]].filter(Boolean).join(" · ") || "Tap to add details")
       : catOf(p) + (p.note ? " · " + p.note.split("\n")[0] : "");
     txt.append(nm, sub);
+    if (!isTip(p)) {
+      const hrs = document.createElement("span"); hrs.className = "phours"; txt.append(hrs);
+      const r = { p, el: hrs }; cityRows.push(r); drawCityHours(r);
+    }
     const ic = document.createElement("span"); ic.className = "pico"; ic.textContent = isTip(p) ? "💡" : CAT_ICON[catOf(p)];
     const chev = document.createElement("span"); chev.className = "chev";
     chev.innerHTML = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
@@ -809,6 +815,7 @@ function renderCity() {
     ul.appendChild(li);
   });
   syncPick();
+  if (view() === "city") { fillHours(); fillZones(); }
 }
 // ---- Place panel: note, category, Google Maps, delete ----
 let curPlace = null;
@@ -2203,12 +2210,13 @@ function weekPlan(h) {
   }
   return plan;
 }
+// now = null: the local time there is not known, so the whole text is shown without Open or Closed.
 // What to show for opening hours now: { open: true, false or null (not known), text }.
 function hoursNow(h, now = new Date()) {
   if (!h) return { open: null, text: "Hours not listed" };
   if (h.trim() === "24/7") return { open: true, text: "24 hours" };
   const plan = weekPlan(h);
-  if (!plan) return { open: null, text: h.trim().replace(/\s*;\s*/g, " · ") };
+  if (!plan || !now) return { open: null, text: h.trim().replace(/\s*;\s*/g, " · ") };
   const today = (now.getDay() + 6) % 7, mins = now.getHours() * 60 + now.getMinutes();
   const hm = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
   const spans = plan[today].slice().sort((a, b) => a[0] - b[0]);
@@ -2219,8 +2227,8 @@ function hoursNow(h, now = new Date()) {
   return { open, text: "today " + spans.map(([a, b]) => `${hm(a)}–${hm(b)}`).join(", ") };
 }
 // Fill the hours line of a row. h: the opening_hours text, "" = none in OpenStreetMap.
-function showHours(el, h) {
-  const { open, text } = hoursNow(h);
+function showHours(el, h, now) {
+  const { open, text } = hoursNow(h, now);
   el.replaceChildren();
   if (open !== null) { const s = document.createElement("span"); s.className = open ? "open" : "shut"; s.textContent = open ? "Open" : "Closed"; el.append(s, open || text !== "today" ? " · " : " "); }
   el.append(text);
@@ -2249,25 +2257,74 @@ async function findHours(p) {
     .sort((a, b) => (!!b.h - !!a.h) || a.d - b.d);
   return hits.length ? hits[0].h : "";
 }
-// Nearest first, one at a time (Nominatim allows 1 request per second). Stops when you leave the Saved tab.
+// ---- City page: Open or Closed needs the time in that city, not the time on this phone ----
+const TZ_KEY = "travelplan.tz.v1"; // { "lat,lon" in whole degrees: "Asia/Tokyo" }
+let tzMem = {}; try { tzMem = JSON.parse(localStorage.getItem(TZ_KEY)) || {}; } catch (e) { console.warn("time zones: stored list unreadable, starting empty", e); }
+const tzAsk = new Set();
+const hasPin = (p) => typeof p.lat === "number" && typeof p.lon === "number";
+const tzId = (p) => `${Math.round(p.lat)},${Math.round(p.lon)}`;
+// The date and time at a place now, or null when its time zone is not known (yet).
+function timeAt(p) {
+  const tz = tzMem[tzId(p)]; if (!tz) return null;
+  try {
+    const o = {}; new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" })
+      .formatToParts(new Date()).forEach(x => { o[x.type] = +x.value; });
+    return new Date(o.year, o.month - 1, o.day, o.hour, o.minute);
+  } catch (e) { console.warn("time zones: not usable on this phone", tz, e); return null; }
+}
+// Open-Meteo gives the time zone of a point (free, no key). Asked once per area, then kept.
+async function fillZones() {
+  for (const { p } of cityRows.slice()) {
+    if (!hasPin(p) || tzMem[tzId(p)] || tzAsk.has(tzId(p))) continue;
+    const id = tzId(p); tzAsk.add(id);
+    try {
+      const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat.toFixed(2)}&longitude=${p.lon.toFixed(2)}&timezone=auto`);
+      const tz = r.ok ? (await r.json()).timezone : "";
+      if (!tz) throw new Error("no time zone, HTTP " + r.status);
+      tzMem[id] = tz; store(TZ_KEY, tzMem); console.log("time zones:", id, tz);
+      cityRows.forEach(drawCityHours);
+    } catch (e) { console.warn("time zones: lookup failed, Open/Closed not shown", id, e); setTimeout(() => tzAsk.delete(id), HOURS_PAUSE); }
+  }
+}
+function drawCityHours(r) {
+  if (!hasPin(r.p)) { r.el.textContent = "No hours: no map pin"; return; }
+  const h = hoursGet(r.p);
+  if (h === undefined) r.el.textContent = "Looking up hours…"; else showHours(r.el, h, timeAt(r.p));
+}
+// The next place to look up: in Near me the nearest first; on a city page only rows on or near the screen.
+function nextHours() {
+  if (document.hidden) return null;
+  if (view() === "near" && nearTab === "saved") return hoursRows.find(r => hoursGet(r.p) === undefined);
+  if (view() !== "city") return null;
+  return cityRows.find(r => {
+    if (!hasPin(r.p) || hoursGet(r.p) !== undefined) return false;
+    const b = r.el.getBoundingClientRect(); return b.bottom > -100 && b.top < innerHeight * 1.5;
+  });
+}
+function hoursFailed() {
+  hoursRows.forEach(r => { if (hoursGet(r.p) === undefined) r.el.textContent = "Hours not loaded. Tap Update to try again."; });
+  cityRows.forEach(r => { if (hasPin(r.p) && hoursGet(r.p) === undefined) r.el.textContent = "Hours not loaded yet"; });
+}
+// One at a time (Nominatim allows 1 request per second). Stops when you leave the list.
 async function fillHours() {
   if (hoursBusy) return;
-  if (Date.now() - hoursFailAt < HOURS_PAUSE) { hoursRows.forEach(r => { if (hoursGet(r.p) === undefined) r.el.textContent = "Hours not loaded. Tap Update to try again."; }); console.log("hours: paused after an error"); return; }
-  hoursBusy = true; let n = 0;
+  if (Date.now() - hoursFailAt < HOURS_PAUSE) { hoursFailed(); console.log("hours: paused after an error"); return; }
+  hoursBusy = true; let n = 0, r;
   try {
-    while (view() === "near" && nearTab === "saved" && !document.hidden) {
-      const r = hoursRows.find(r => hoursGet(r.p) === undefined);
-      if (!r) break;
-      const h = await findHours(r.p); n++;
-      if (!h) console.log("hours: none in OpenStreetMap for", r.p.name);
-      hoursPut(r.p, h);
-      hoursRows.filter(x => x.p === r.p).forEach(x => showHours(x.el, h)); // the list may have been drawn again meanwhile
+    while ((r = nextHours())) {
+      const p = r.p, h = await findHours(p); n++;
+      if (!h) console.log("hours: none in OpenStreetMap for", p.name);
+      hoursPut(p, h);
+      hoursRows.filter(x => x.p === p).forEach(x => showHours(x.el, h)); // the list may have been drawn again meanwhile
+      cityRows.filter(x => x.p === p).forEach(drawCityHours);
     }
   } catch (e) {
-    console.warn("hours: lookup failed", e); hoursFailAt = Date.now();
-    hoursRows.forEach(r => { if (hoursGet(r.p) === undefined) r.el.textContent = "Hours not loaded. Tap Update to try again."; });
+    console.warn("hours: lookup failed", e); hoursFailAt = Date.now(); hoursFailed();
+    setTimeout(() => { if (view() === "city") { cityRows.forEach(drawCityHours); fillHours(); fillZones(); } }, HOURS_PAUSE + 500); // no Update button there
   } finally { hoursBusy = false; if (n) console.log("hours: looked up", n); }
 }
+let hoursScroll = 0;
+window.addEventListener("scroll", () => { if (view() !== "city") return; clearTimeout(hoursScroll); hoursScroll = setTimeout(fillHours, 250); }, { passive: true });
 // Saved already: the same name nearby, or a saved place of the same kind within 50 m ("Louvre Museum" = "Musée du Louvre").
 const isSaved = (x) => favs.places.some(p => typeof p.lat !== "number" ? same(p.name, x.name)
   : km(p, x) < (same(p.name, x.name) ? 0.3 : catOf(p) === x.cat ? 0.05 : 0));
