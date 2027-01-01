@@ -160,7 +160,7 @@
   .tile.row .tcount { flex: none; white-space: nowrap; gap: 3px; }
   .tile.row .tcount svg.ico { width: 13px; height: 13px; }
   .tile.row .tchev { display: none; } /* the whole card is the button; the room goes to the name */
-  #cityGrid .empty { grid-column: 1 / -1; }
+  #cityGrid .empty, #foundList { grid-column: 1 / -1; }
   #cityGrid > .add.wide { grid-column: 1 / -1; } /* alone on its row: fill it */
   #cityMap { height: 230px; border-radius: 14px; border: 1px solid var(--line); margin-bottom: 10px; z-index: 0; }
   .hometop { display: flex; justify-content: space-between; align-items: center; }
@@ -234,7 +234,7 @@
   .pickbar button.link { font-size: 14px; font-weight: 600; }
   button.link { background: transparent; padding: 4px 0; color: var(--accent); font-size: 14px; }
   /* Place list: one grouped card, rows split by thin lines */
-  #favPlaces, #nearList { list-style: none; padding: 0; margin: 0 0 8px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+  #favPlaces, #nearList, #foundList { list-style: none; padding: 0; margin: 0 0 8px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
   #favPlaces:has(> li.empty:only-child), #nearList:has(> li.empty:only-child) { background: transparent; border: 0; }
   #nearList:empty { display: none; }
   .prow .ndist { flex: none; text-align: right; font-size: 14px; font-weight: 600; color: var(--accent); line-height: 1.25; }
@@ -450,7 +450,7 @@
   <div class="status" id="homeStatus"></div>
   <div class="searchbox" id="citySearchBox" hidden>
     <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>
-    <input id="citySearch" type="search" placeholder="Search cities" aria-label="Search cities" autocomplete="off" enterkeyhint="search">
+    <input id="citySearch" type="search" placeholder="Search cities, places, notes" aria-label="Search cities, places and notes" autocomplete="off" enterkeyhint="search">
     <button id="citySearchX" type="button" aria-label="Clear search" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button>
   </div>
   <div class="grid" id="cityGrid"></div>
@@ -630,7 +630,7 @@
 </dialog>
 
 <script>
-const APP_VERSION = "2.31.0";
+const APP_VERSION = "2.32.0";
 const KEY = "travelplan.v1";
 const FAV_KEY = "travelplan.favs.v1"; // own key, so "Clear list" never touches favorites
 const $ = (id) => document.getElementById(id);
@@ -768,19 +768,42 @@ function tile(c, n, small) {
   b.onclick = () => go("city", c.name);
   return b;
 }
+// Places whose name, subject (category) or note has the search text.
+const findPlaces = (q) => favs.places.filter(p => [p.name, catOf(p), p.note].some(t => (t || "").toLowerCase().includes(q)))
+  .sort((a, b) => a.name.localeCompare(b.name));
+function foundList(found, q) {
+  const ul = document.createElement("ul"); ul.id = "foundList";
+  found.forEach(p => {
+    const li = document.createElement("li"); li.className = "fplace";
+    const row = document.createElement("button"); row.className = "prow"; row.setAttribute("aria-label", `Open ${p.name}, ${p.city}`);
+    const ic = document.createElement("span"); ic.className = "pico"; ic.textContent = isTip(p) ? "💡" : CAT_ICON[catOf(p)];
+    const txt = document.createElement("span"); txt.className = "ptxt";
+    const nm = document.createElement("span"); nm.className = "pname"; nm.textContent = p.name;
+    const sub = document.createElement("span"); sub.className = "psub";
+    const line = (p.note || "").split("\n").find(l => l.toLowerCase().includes(q)); // show the note line that matched
+    sub.textContent = [p.city, catOf(p), line].filter(Boolean).join(" · ");
+    txt.append(nm, sub); row.append(ic, txt);
+    row.insertAdjacentHTML("beforeend", '<span class="chev"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span>');
+    row.onclick = () => { nearOpen = p; go("city", p.city); }; // the city page marks the place and opens it
+    li.appendChild(row); ul.appendChild(li);
+  });
+  return ul;
+}
 // Cities with places first (one-line cards with a count), then cities with no places yet (small), then "Add city".
 function renderHome() {
   const g = $("cityGrid"); g.innerHTML = "";
   const counts = new Map();
   for (const p of favs.places) { const k = ckey("", p.city); counts.set(k, (counts.get(k) || 0) + 1); }
   const all = favCities(), q = $("citySearch").value.trim().toLowerCase();
-  $("citySearchBox").hidden = all.length <= 8 && !q; $("citySearchX").hidden = !q;
+  $("citySearchBox").hidden = all.length <= 8 && !favs.places.length && !q; $("citySearchX").hidden = !q;
   const shown = q ? all.filter(c => c.name.toLowerCase().includes(q)) : all;
   const n = (c) => counts.get(ckey("", c.name)) || 0;
   shown.filter(c => n(c)).forEach(c => g.appendChild(tile(c, n(c), false)));
   // All cards are one line of the same height, so they share one grid and the rows stay full.
   shown.filter(c => !n(c)).forEach(c => g.appendChild(tile(c, 0, true)));
-  if (q && !shown.length) { const e = document.createElement("div"); e.className = "empty"; e.textContent = `No city matches "${q}".`; g.appendChild(e); }
+  const found = q ? findPlaces(q) : [];
+  if (found.length) g.appendChild(foundList(found, q));
+  if (q && !shown.length && !found.length) { const e = document.createElement("div"); e.className = "empty"; e.textContent = `Nothing matches "${q}".`; g.appendChild(e); }
   const add = document.createElement("button"); add.className = "tile add small";
   add.innerHTML = `<span class="flag"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><span class="tname">Add city</span>`;
   add.onclick = () => {
