@@ -12,8 +12,8 @@
 <title>Travel Plan</title>
 <style>
   :root {
-    --bg: #f4f2ee; --card: #ffffff; --ink: #1d1d1f; --muted: #6e6e73;
-    --line: #e2dfd8; --accent: #0a7c6e; --accent-ink: #ffffff; --danger: #c0392b;
+    --bg: #f4f2ee; --card: #ffffff; --ink: #1d1d1f; --muted: #57575c;
+    --line: #e2dfd8; --accent: #066357; --accent-ink: #ffffff; --danger: #c0392b;
   }
   @media (prefers-color-scheme: dark) {
     :root {
@@ -244,7 +244,7 @@
   button.addp.done { color: var(--muted); }
   .prow .phours { display: block; font-size: 13px; font-weight: 400; color: var(--muted); overflow-wrap: anywhere; }
   .phours .open { color: var(--accent); font-weight: 600; }
-  .phours .shut { color: #c0392b; font-weight: 600; }
+  .phours .shut { color: var(--danger); font-weight: 600; }
   .prow .ndist small { display: block; font-size: 12px; font-weight: 500; color: var(--muted); }
   li.fplace { display: flex; align-items: center; gap: 10px; padding: 10px 8px 10px 12px; border-top: 1px solid var(--line); }
   li.fplace:first-child { border-top: 0; }
@@ -358,11 +358,47 @@
   .info ol { margin: 6px 0 0; padding-left: 20px; }
   .info a { color: var(--accent); }
   @media (hover: hover) { .imp:hover .info { display: block !important; } }
+  /* With a mouse there is no swipe, so the filter chips wrap */
+  @media (hover: hover) { .chips { flex-wrap: wrap; overflow: visible; } }
+  .chip { min-height: 38px; }
+  #nearStatus { white-space: pre-line; }
+  /* Top buttons: one height, easy to tap */
+  .topacts > button, .topbar button.back { height: 44px; }
+  .topacts > button.iconbtn, #setBtn { width: 44px; height: 44px; justify-content: center; align-items: center; }
+  .dlghead button.iconbtn { width: 44px; height: 44px; }
+  .pickacts button { min-height: 36px; }
+  .pickbar[hidden] { display: none; }
+  .pick { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: 0 -10px 0 -11px; cursor: pointer; }
+  button.star, #evList button { flex: 0 0 44px; width: 44px; height: 44px; }
+  /* Route stops: the controls get their own line, with Remove apart from the arrows */
+  li.place { flex-wrap: wrap; }
+  li.place .ctrls { flex-basis: 100%; justify-content: flex-end; margin: -6px -4px -6px 0; }
+  li.place .ctrls button { width: 44px; height: 44px; }
+  li.place .ctrls button.del { margin-left: 16px; }
+  .actions .status:not(:empty) { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; }
+  .status button.link { padding: 6px 10px; min-height: 32px; }
+  /* Settings rows without an info button keep the same room on the right */
+  #setPanel .setrow:not(:has(.iconbtn)) { padding-right: 50px; }
+  /* Category choices: two full rows of five */
+  .catpick { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+  .catpick button { flex-direction: column; justify-content: center; gap: 2px; padding: 7px 0; font-size: 10.5px; letter-spacing: -.01em; border-radius: 12px; }
+  .chips.evchips { display: grid; grid-template-columns: 1fr 1fr; }
+  .evchips .chip { justify-content: center; }
+  .evchips .chip:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .evsetup { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; font-size: 14px; }
+  .evsetup a { color: var(--accent); }
+  form.addcity { grid-column: 1 / -1; display: flex; gap: 8px; }
+  form.addcity input { flex: 1; min-width: 0; }
+  #cityGrid .empty button { margin-top: 10px; }
+  .pin { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; background: #fff; border: 3px solid; font-size: 15px; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
+  .pin.on { box-shadow: 0 0 0 3px #1d1d1f; font-size: 18px; }
+  dialog h2:focus { outline: none; }
+  @media (prefers-color-scheme: dark) { #cityMap .leaflet-tile-pane { filter: brightness(.7) contrast(1.1) saturate(.8); } }
 </style>
 </head>
 <body>
 <main>
-<div id="saveNag" role="status" hidden><span id="saveNagText"></span><button id="saveNagBtn" class="primary obtn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></svg><span>Save backup</span></button></div>
+<div id="saveNag" role="status" hidden><span id="saveNagText"></span><button id="saveNagLater">Later</button><button id="saveNagBtn" class="primary obtn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></svg><span>Save backup</span></button></div>
 <section id="homeView">
   <div class="hometop">
     <h1>Travel Plan <span id="ver" style="font-size:13px;font-weight:500;color:var(--muted);letter-spacing:0"></span></h1>
@@ -480,7 +516,7 @@
   <div class="topbar"><button id="planBack" class="back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span>Back</span></button></div>
   <h1 id="planTitle">Route</h1>
 
-  <p class="fine" style="margin:-8px 0 12px">To add or remove places, go back to the city page and choose them there.</p>
+  <p class="fine" style="margin:-8px 0 12px">To add places, go back to the city page and choose them there.</p>
   <button id="bestBtn" class="link obtn" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16M4 17l3 3 3-3M17 20V4M14 7l3-3 3 3"/></svg><span>Best order (shortest walk)</span></button>
   <ol id="list"></ol>
 
@@ -494,7 +530,7 @@
 </section>
 </main>
 
-<dialog id="placeDlg">
+<dialog id="placeDlg" aria-label="Place details">
   <input id="pdName" class="pdname" aria-label="Name" autocomplete="off">
   <div class="fine" id="pdAddr" style="margin:-8px 0 10px"></div>
   <div class="stack">
@@ -518,8 +554,8 @@
   </div>
 </dialog>
 
-<dialog id="townDlg">
-  <div class="dlghead"><h2>Which city?</h2><button id="townClose" class="iconbtn" aria-label="Close without saving"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<dialog id="townDlg" aria-labelledby="townTitle">
+  <div class="dlghead"><h2 id="townTitle" tabindex="-1" autofocus>Which city?</h2><button id="townClose" class="iconbtn" aria-label="Close without saving"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="stack">
     <div id="townMsg"></div>
     <button id="townNew" class="primary"></button>
@@ -527,8 +563,8 @@
   </div>
 </dialog>
 
-<dialog id="evDlg">
-  <div class="dlghead"><h2 id="evTitle">Events</h2><button id="evClose" class="iconbtn" aria-label="Close"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<dialog id="evDlg" aria-labelledby="evTitle">
+  <div class="dlghead"><h2 id="evTitle" tabindex="-1" autofocus>Events</h2><button id="evClose" class="iconbtn" aria-label="Close"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="stack">
     <div class="row"><label class="small" style="flex:1">From<input id="evFrom" type="date"></label>
       <label class="small" style="flex:1">To<input id="evTo" type="date"></label></div>
@@ -544,10 +580,10 @@
   </div>
 </dialog>
 
-<dialog id="evDet">
+<dialog id="evDet" aria-labelledby="evDetName">
   <div class="dlghead"><span></span><button id="evDetClose" class="iconbtn" aria-label="Close"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <img id="evDetImg" alt="" hidden>
-  <h2 id="evDetName"></h2>
+  <h2 id="evDetName" tabindex="-1" autofocus></h2>
   <div class="evdl" id="evDetInfo"></div>
   <div class="stack">
     <button id="evDetTip" class="obtn evbtn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg><span>Save as tip</span></button>
@@ -557,8 +593,8 @@
   </div>
 </dialog>
 
-<dialog id="sugDlg">
-  <div class="dlghead"><h2>How to get there</h2><button id="sugClose" class="iconbtn" aria-label="Close"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<dialog id="sugDlg" aria-labelledby="sugTitle">
+  <div class="dlghead"><h2 id="sugTitle" tabindex="-1" autofocus>How to get there</h2><button id="sugClose" class="iconbtn" aria-label="Close"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="stack">
     <label class="herechk"><input type="checkbox" id="sugHere"> 📍 Start from my location</label>
     <div id="sugPic" class="sugpic"></div>
@@ -568,8 +604,8 @@
     <div class="fine">Walk paths come from OpenStreetMap. Times and prices are rough.</div>
   </div>
 </dialog>
-<dialog id="mapDlg">
-  <div class="dlghead"><h2>Open in Google Maps</h2><button id="cancelBtn" class="iconbtn" aria-label="Close"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<dialog id="mapDlg" aria-labelledby="mapTitle">
+  <div class="dlghead"><h2 id="mapTitle" tabindex="-1" autofocus>Open in Google Maps</h2><button id="cancelBtn" class="iconbtn" aria-label="Close"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="stack">
     <label class="small" id="modeLbl">Travel mode</label>
     <div class="seg modeseg" id="modeSeg" role="radiogroup" aria-labelledby="modeLbl">
@@ -594,7 +630,7 @@
 </dialog>
 
 <script>
-const APP_VERSION = "2.30.0";
+const APP_VERSION = "2.31.0";
 const KEY = "travelplan.v1";
 const FAV_KEY = "travelplan.favs.v1"; // own key, so "Clear list" never touches favorites
 const $ = (id) => document.getElementById(id);
@@ -627,7 +663,12 @@ function store(key, val) {
   }
 }
 function save() { store(KEY, state); }
-function setStatus(t) { $("status").textContent = t; }
+let statusTimer = null;
+function setStatus(t) {
+  clearTimeout(statusTimer);
+  $("status").textContent = t;
+  if (t === "Done.") statusTimer = setTimeout(() => { $("status").textContent = ""; }, 4000);
+}
 
 // ---- Favorites: places keep their city; cities stand alone ----
 let favs = { places: [], cities: [] };
@@ -652,7 +693,7 @@ function saveFavs(changed = true) {
 function unsavedCount() { return parseInt(localStorage.getItem(NAG_KEY), 10) || 0; }
 function showNag() {
   const n = unsavedCount(), v = view();
-  $("saveNag").hidden = !n || v === "plan";
+  $("saveNag").hidden = !n || v === "plan" || sessionStorage.getItem("travelplan.naglater") === "1";
   $("saveNagText").textContent = `${n} change${n === 1 ? "" : "s"} not in a backup yet.`;
 }
 const same = (a, b) => (a || "").trim().toLowerCase() === (b || "").trim().toLowerCase();
@@ -743,10 +784,20 @@ function renderHome() {
   const add = document.createElement("button"); add.className = "tile add small";
   add.innerHTML = `<span class="flag"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><span class="tname">Add city</span>`;
   add.onclick = () => {
-    const name = (prompt("City name, e.g. Tokyo") || "").trim();
-    if (!name) return;
-    cityRec(name); saveFavs(); go("city", name);
+    const f = document.createElement("form"); f.className = "addcity";
+    const i = document.createElement("input"); i.placeholder = "City name, e.g. Tokyo"; i.setAttribute("aria-label", "City name");
+    const ok = document.createElement("button"); ok.className = "primary"; ok.textContent = "Add";
+    f.append(i, ok);
+    f.onsubmit = (e) => { e.preventDefault(); const name = i.value.trim(); if (!name) { i.focus(); return; } cityRec(name); saveFavs(); go("city", name); };
+    i.onkeydown = (e) => { if (e.key === "Escape") renderHome(); };
+    add.replaceWith(f); i.focus();
   };
+  if (!all.length) {
+    const e = document.createElement("div"); e.className = "empty";
+    e.textContent = "Start with a city. Then add the places you want to see in it. Already have places saved in Google Maps? ";
+    const imp = btn("Import them", "Open import in Settings", () => { $("setPanel").hidden = false; $("setBtn").setAttribute("aria-expanded", "true"); $("impInfo").hidden = false; $("impInfoBtn").setAttribute("aria-expanded", "true"); $("impBtn").focus(); });
+    e.appendChild(imp); g.appendChild(e);
+  }
   if (g.querySelectorAll(".tile").length % 2 === 0) add.classList.add("wide"); // it would be alone on its row
   g.appendChild(add);
   fillFlags();
@@ -781,6 +832,7 @@ function renderCity() {
     chips.appendChild(b);
   });
   chips.hidden = !ps.length;
+  document.querySelector(".pickbar").hidden = !ps.length;
   const ul = $("favPlaces"); ul.innerHTML = "";
   if (!ps.length) ul.innerHTML = `<li class="empty">No places yet. Type a name above to add one.</li>`;
   cityRows = [];
@@ -811,7 +863,8 @@ function renderCity() {
     star.innerHTML = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg>';
     star.setAttribute("aria-label", (p.fav ? "Unmark " : "Mark ") + p.name + " as favorite"); star.setAttribute("aria-pressed", String(!!p.fav));
     star.onclick = () => { if (p.fav) delete p.fav; else p.fav = true; saveFavs(); renderCity(); };
-    li.append(cb, row, star);
+    const pick = document.createElement("label"); pick.className = "pick"; pick.appendChild(cb);
+    li.append(pick, row, star);
     ul.appendChild(li);
   });
   syncPick();
@@ -971,8 +1024,9 @@ async function renderMap() {
   mapLayer.clearLayers();
   ps.forEach(p => {
     const on = picked.has(pkey(p));
-    const m = L.circleMarker([p.lat, p.lon], { radius: on ? 10 : 7, color: on ? "#1d1d1f" : "#ffffff", weight: on ? 3 : 1.5,
-      fillColor: CAT_COLOR[catOf(p)], fillOpacity: on ? 1 : 0.85 });
+    const size = on ? 36 : 30;
+    const m = L.marker([p.lat, p.lon], { title: p.name, alt: p.name, icon: L.divIcon({ className: "", iconSize: [size, size],
+      html: `<span class="pin${on ? " on" : ""}" style="border-color:${CAT_COLOR[catOf(p)]}">${CAT_ICON[catOf(p)]}</span>` }) });
     m.bindTooltip(p.name);
     m.on("click", () => { on ? picked.delete(pkey(p)) : picked.add(pkey(p)); hlKey = pkey(p); renderCity(); showHl(); });
     mapLayer.addLayer(m);
@@ -1220,6 +1274,7 @@ function route() {
   const v = view();
   $("homeView").hidden = v !== "home"; $("cityView").hidden = v !== "city"; $("planView").hidden = v !== "plan"; $("nearView").hidden = v !== "near";
   showNag();
+  lastRemoved = null;
   if (v === "city") {
     let c; try { c = decodeURIComponent(location.hash.slice(6)); } catch (e) { return go("home"); } // broken link
     if (!same(c, curCity)) { curCity = c; catFilter = "All"; picked = new Set(); sugPick = null; hlKey = ""; }
@@ -1256,8 +1311,8 @@ function render() {
     const name = document.createElement("a"); name.className = "name"; name.textContent = p.name;
     name.href = placeUrl(p); name.target = "_blank"; name.rel = "noopener";
     body.appendChild(name);
-    if (p.desc !== undefined) {
-      const d = document.createElement("div"); d.className = "desc"; d.textContent = p.desc || "No description found.";
+    if (p.desc || p.url) {
+      const d = document.createElement("div"); d.className = "desc"; d.textContent = p.desc || "";
       if (p.url) {
         const a = document.createElement("a"); a.href = p.url; a.target = "_blank"; a.rel = "noopener"; a.textContent = " More";
         d.appendChild(a);
@@ -1271,7 +1326,7 @@ function render() {
     const rec = favs.places[favIndex(p)], isFav = !!(rec && rec.fav);
     const fav = btn(isFav ? "★" : "☆", isFav ? "Unmark as favorite" : "Mark as favorite", () => toggleFav(p));
     fav.className = isFav ? "fav on" : "fav"; ico(fav, '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>');
-    const del = ico(btn("✕", "Remove", () => { list().splice(i, 1); relegs(); }), '<path d="M6 6l12 12M18 6L6 18"/>'); del.className = "del";
+    const del = ico(btn("✕", "Remove", () => removeStop(i)), '<path d="M6 6l12 12M18 6L6 18"/>'); del.className = "del";
     c.append(fav, up, dn, del);
     li.append(num, body, c);
     ol.appendChild(li);
@@ -1292,7 +1347,6 @@ const legIco = (k) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">$
 function renderLeg(leg) {
   const li = document.createElement("li");
   li.className = "leg";
-  const dist = typeof leg.km === "number" ? (leg.km < 1 ? `${Math.max(100, Math.round(leg.km * 10) * 100)} m` : `${Math.round(leg.km)} km`) : "";
   if (leg.error) {
     const e = document.createElement("div"); e.className = "desc"; e.textContent = `${leg.from} → ${leg.to}: ${leg.error}`; li.appendChild(e);
   }
@@ -1300,12 +1354,15 @@ function renderLeg(leg) {
   // The short line: walk when it takes 20 min or less, else the fastest way.
   const walk = opts.find(o => o.kind === "walk");
   const best = walk && walk.min <= 20 ? walk : opts[0];
+  // Suggest me saves the real walking path, so both screens show one distance.
+  const legKm = best && best.kind === "walk" && leg.walkKm ? leg.walkKm : leg.km;
+  const dist = typeof legKm === "number" ? distTxt(legKm) : "";
   const box = document.createElement("details"); box.className = "legd";
   const sum = document.createElement("summary");
   if (best) {
     sum.innerHTML = `<span class="legico">${legIco(best.kind)}</span>`;
     const st = document.createElement("span"); st.className = "legtxt";
-    st.textContent = `${best.label.split(" /")[0]} ${fmtTime(best.min).replace("≈ ", "")}` + (dist ? ` · ${dist}` : "") + (best.usd ? ` · ${fmtPrice(best.usd, leg.cur).split("\n")[0]}` : "");
+    st.textContent = `${best.label.split(" /")[0]} ${fmtTime(best.min)}` + (dist ? ` · ${dist}` : "") + (best.usd ? ` · ${fmtPrice(best.usd, leg.cur).split("\n")[0]}` : "");
     sum.appendChild(st);
   } else sum.textContent = `${leg.from} → ${leg.to}` + (dist ? ` · ${dist}` : "");
   const more = document.createElement("span"); more.className = "more";
@@ -1377,6 +1434,18 @@ function move(i, d) {
   const j = i + d; if (j < 0 || j >= list().length) return;
   [list()[i], list()[j]] = [list()[j], list()[i]];
   relegs();
+}
+// Remove a stop, and offer to put it back.
+let lastRemoved = null;
+function removeStop(i) {
+  const [p] = list().splice(i, 1);
+  lastRemoved = { p, i };
+  relegs().then(() => {
+    if (!lastRemoved || lastRemoved.p !== p) return;
+    setStatus(`Removed "${p.name}". `);
+    const u = btn("Undo", "Undo remove", () => { lastRemoved = null; list().splice(i, 0, p); relegs(); });
+    u.className = "link"; $("status").appendChild(u);
+  });
 }
 // After a move or remove, stop pairs change: build the legs again so no leg card is missing.
 async function relegs() {
@@ -1707,7 +1776,7 @@ function buildLegs(pick) {
   $("legBox").hidden = items.length <= 2;
   sel.innerHTML = "";
   if (!$("legBox").hidden) {
-    sel.add(new Option(`Whole route: ${items.map(c => c.name).join(" → ")}`, "all"));
+    sel.add(new Option(`Whole route (${items.length} stops)`, "all"));
     for (let k = 0; k < items.length - 1; k++) sel.add(new Option(`${k + 1}→${k + 2}: ${items[k].name} → ${items[k + 1].name}`, String(k)));
     sel.value = pick >= 0 && pick < items.length - 1 ? String(pick) : "all";
   }
@@ -1888,7 +1957,11 @@ async function runSuggest() {
     const w = km(a, b) <= 2.5 ? await walkPath(a, b) : null; // farther: no one walks it, skip the check
     if (run !== sugRun) return;
     legs.push(suggestLeg(a, b, w));
+    const card = w && w.ok && (state.legs || {})[legKey(a, b)];
+    const walk = card && (card.options || []).find(o => o.kind === "walk");
+    if (walk) { card.walkKm = w.km; walk.min = walkMin(w.km); card.options.sort((x, y) => x.min - y.min); }
   }
+  save(); render();
   console.log("Travel Plan suggest:", legs.map(l => `${l.a.name}→${l.b.name} ${l.d.toFixed(2)} km ${l.pick.kind}`).join(" | "));
   $("sugPic").innerHTML = sugSvg(legs);
   const ol = $("sugList");
@@ -2083,10 +2156,12 @@ function findMe(force) {
     e => { console.log("near: no position", e.code, e.message);
       // A Home Screen app can stay "denied" even when Safari is allowed (an iOS bug). Reset Location & Privacy fixes it.
       const homeApp = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+      const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
       nearErr = e.code !== 1 ? "Could not find your location. Tap Update to try again."
-        : "Location is off for this app. Turn it on in Settings › Privacy & Security › Location Services › Safari Websites, and in Settings › Apps › Safari › Location, then tap Update."
-          + (homeApp ? " If it still says this: Settings › General › Transfer or Reset iPhone › Reset › Reset Location & Privacy. Then open this app and tap Allow." : "");
-      console.log("near: denied message", { homeApp }); res(); },
+        : !ios ? "Location is off for this page.\n1. Open System Settings › Privacy & Security › Location Services and turn it on for your browser.\n2. Allow location for this site in the browser.\n3. Tap Update."
+        : "Location is off for this app.\n1. Settings › Privacy & Security › Location Services › Safari Websites: turn it on.\n2. Settings › Apps › Safari › Location: turn it on.\n3. Tap Update."
+          + (homeApp ? "\nStill off? Settings › General › Transfer or Reset iPhone › Reset › Reset Location & Privacy. Then open this app and tap Allow." : "");
+      console.log("near: denied message", { homeApp, ios }); res(); },
     { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 }))
     .finally(() => { nearAsk = null; $("nearRefresh").disabled = false; if (view() === "near") { renderNear(); if (nearTab === "disc") findDisc(false); } });
 }
@@ -2760,14 +2835,26 @@ $("evGo").onclick = async () => {
   if (evLikes.has("hol")) jobs.push(loadHolidays(from, to, gq)); else console.log("Holidays: skipped, not in interests");
   let note = "";
   if (!wantTm) console.log("Events: Ticketmaster skipped, no event interests on");
-  else if (!tmKey()) { console.log("Events: Ticketmaster skipped, no key"); note = "To see events here, add a free Ticketmaster key in Settings (⚙︎ on the home page)."; }
+  else if (!tmKey()) { console.log("Events: Ticketmaster skipped, no key"); note = "To see events here, add a free Ticketmaster key."; }
   else jobs.push(loadTicketmaster(from, to).then(x => { evItems = x; }).catch(e => { console.log("Events: Ticketmaster failed:", e); note = (e.message || String(e)) + "."; }));
   await Promise.all(jobs);
   renderEvents();
   moreLinks(gq);
   $("evMore").hidden = !$("evLinks").children.length;
   $("evNote").textContent = note;
+  if (wantTm && (!tmKey() || /key is not valid/.test(note))) evKeyForm();
 };
+function evKeyForm() {
+  const box = document.createElement("div"); box.className = "evsetup";
+  const i = document.createElement("input"); i.placeholder = "Paste your Consumer Key"; i.setAttribute("aria-label", "Ticketmaster key"); i.autocomplete = "off"; i.spellcheck = false;
+  const ok = btn("Save key and search", "Save key and search", () => {
+    const v = i.value.trim(); if (!v) { i.focus(); return; }
+    $("tmKey").value = v; $("tmKey").dispatchEvent(new Event("change")); $("evGo").click();
+  });
+  const a = document.createElement("a"); a.href = "https://developer-acct.ticketmaster.com/user/register"; a.target = "_blank"; a.rel = "noopener";
+  a.textContent = "Get a free key (make an account, open My Apps, copy the Consumer Key)";
+  box.append(i, ok, a); $("evNote").appendChild(box);
+}
 
 // Detail sheet
 function openEvent(e) {
@@ -2891,13 +2978,27 @@ $("routeBtn").onclick = () => {
 // Plan page
 $("planBack").onclick = () => (state.city ? go("city", state.city) : go("home"));
 window.addEventListener("hashchange", route);
+$("saveNagLater").onclick = () => { sessionStorage.setItem("travelplan.naglater", "1"); showNag(); };
+// Keyboard: "/" or "n" starts a new city or a new place.
+document.addEventListener("keydown", (e) => {
+  if ((e.key !== "/" && e.key !== "n") || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.target.closest("input, textarea, select") || document.querySelector("dialog[open]")) return;
+  const v = view();
+  if (v === "city") { e.preventDefault(); showAdd(true); $("newFav").focus(); }
+  else if (v === "home") {
+    e.preventDefault();
+    if (e.key === "/" && !$("citySearchBox").hidden) $("citySearch").focus();
+    else { const add = document.querySelector("#cityGrid .tile.add"); if (add) add.click(); }
+  }
+});
+
 // iPhone home-screen app: after Maps or WhatsApp, the screen can come back white.
 // Draw the current screen again when the app is shown, and show any error instead of a white page.
 function redraw(why) {
   const v = view();
   console.log("Travel Plan redraw:", why, v);
   try {
-    if (v === "city" && curCity) renderCity(); else if (v === "home") renderHome(); // plan view keeps its own state
+    if (v === "city" && curCity) renderCity(); else if (v === "home") { if (!document.querySelector("form.addcity")) renderHome(); } // plan view keeps its own state
     else if (v === "near") { renderNear(); findMe(false); } // you may have walked: a position over a minute old is asked again
     const box = $("errBox"); if (box) box.remove(); // drawn again without an error
     document.body.style.transform = "translateZ(0)"; // make Safari paint the page again
