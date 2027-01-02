@@ -630,7 +630,7 @@
 </dialog>
 
 <script>
-const APP_VERSION = "2.32.0";
+const APP_VERSION = "2.33.0";
 const KEY = "travelplan.v1";
 const FAV_KEY = "travelplan.favs.v1"; // own key, so "Clear list" never touches favorites
 const $ = (id) => document.getElementById(id);
@@ -1012,7 +1012,7 @@ function syncPick() {
   $("routeBtn").disabled = n < 2;
   renderMap();
 }
-// ---- City map: Leaflet + OpenStreetMap (free, no key). Loaded only when a city has map points. ----
+// ---- City map: Leaflet + OpenFreeMap (OpenStreetMap data, free, no key), names in English. Loaded only when a city has map points. ----
 const CAT_COLOR = { Restaurant: "#e67e22", "Café": "#8e5b3c", Bar: "#8e44ad", Park: "#27ae60", Museum: "#2c7be5",
   Sight: "#c0392b", Shop: "#d4a017", Hotel: "#16a085", Other: "#7f8c8d", Tips: "#e0a400" };
 let leafletP = null, map = null, mapLayer = null, mapFitFor = "";
@@ -1030,6 +1030,42 @@ function loadLeaflet() {
   });
   return leafletP;
 }
+function addScript(src, integrity) {
+  return new Promise((ok, bad) => {
+    const js = document.createElement("script"); js.src = src; js.integrity = integrity; js.crossOrigin = "anonymous"; // a changed file is refused
+    js.onload = ok; js.onerror = () => bad(new Error("did not load: " + src));
+    document.head.appendChild(js);
+  });
+}
+// The map background with English names. A street with no English or Latin name in OpenStreetMap keeps its local name.
+// If this fails (no WebGL, server down), the plain OpenStreetMap picture is used, which has local names only.
+async function addBaseMap(L, m) {
+  try {
+    const css = document.createElement("link"); css.rel = "stylesheet";
+    css.href = "https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.css";
+    css.integrity = "sha512-qN/uDg9bS3IAldWq4lswyC+9ZSoShtfyNDp+FaJhdtXJqdgubHA+s4nB8BajW0m90Y0+RBGbqu2anzbxiQYdHA=="; css.crossOrigin = "anonymous";
+    document.head.appendChild(css);
+    await addScript("https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.js",
+      "sha512-dXgoFR02YHJ9Fa29P3D/1umNaZ0EXS2N0w29Lm3b/1BK8UDLMdLWDFwuujIyJJdU27/PLuk3dmS1V9NO8ABX1A==");
+    await addScript("https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js",
+      "sha256-WezY0rMnedJPG9Jrh8iJDyfkpueFjZk70X5Nh45tJnc=");
+    // Hebrew and Arabic fallback names need this to read right to left.
+    Promise.resolve(window.maplibregl.setRTLTextPlugin("https://unpkg.com/@mapbox/mapbox-gl-rtl-text@0.2.3/mapbox-gl-rtl-text.min.js", true))
+      .catch(e => console.warn("addBaseMap: right-to-left plugin:", e.message));
+    const r = await fetch("https://tiles.openfreemap.org/styles/liberty");
+    if (!r.ok) throw new Error("map style " + r.status);
+    const style = await r.json();
+    style.layers.forEach(l => { // road number shields use "ref", so they stay
+      if (l.layout && JSON.stringify(l.layout["text-field"] || "").includes("name"))
+        l.layout["text-field"] = ["coalesce", ["get", "name_en"], ["get", "name:en"], ["get", "name:latin"], ["get", "name"]];
+    });
+    L.maplibreGL({ style, attribution: "© OpenStreetMap, OpenFreeMap" }).addTo(m);
+    console.log("addBaseMap: English names (OpenFreeMap)");
+  } catch (e) {
+    console.warn("addBaseMap: English map failed, using OpenStreetMap local names:", e.message);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(m);
+  }
+}
 async function renderMap() {
   const box = $("cityMap");
   const ps = shownPlaces().filter(p => !isTip(p) && typeof p.lat === "number" && typeof p.lon === "number" && (p.lat || p.lon));
@@ -1039,8 +1075,8 @@ async function renderMap() {
   try { L = await loadLeaflet(); } catch (e) { console.warn("renderMap:", e.message); box.hidden = true; return; }
   if (view() !== "city") return;
   if (!map) {
-    map = L.map(box, { zoomControl: false });
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(map);
+    map = L.map(box, { zoomControl: false, maxZoom: 19 });
+    addBaseMap(L, map); // not awaited: the pins show first
     mapLayer = L.layerGroup().addTo(map);
   }
   map.invalidateSize();
